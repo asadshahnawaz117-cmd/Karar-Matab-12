@@ -11,6 +11,9 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       VitePWA({
+        // Actively unregisters any previously stuck Workbox service worker and clears
+        // stale caches on returning browsers so published links always serve fresh HTML/CSS/JS.
+        selfDestroying: true,
         registerType: 'autoUpdate',
         includeAssets: [
           'favicon.ico',
@@ -54,49 +57,38 @@ export default defineConfig(() => {
             },
           ],
         },
-        workbox: {
-          cleanupOutdatedCaches: true,
-          skipWaiting: true,
-          clientsClaim: true,
-          navigateFallback: null,
-          globPatterns: ['**/*.{ico,png,svg,webp,woff,woff2}'],
-          globIgnores: ['**/assets/aistudio/**', '**/index.html'],
-          maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
-          runtimeCaching: [
-            {
-              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'google-fonts-cache',
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-            {
-              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'gstatic-fonts-cache',
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-          ],
-        },
         devOptions: {
           enabled: false,
         },
       }),
+      // Inlines the compiled CSS directly into dist/index.html (and removes crossorigin
+      // from stylesheet tags) so production/published links render 100% styled on the very
+      // first byte — even behind proxies or auth-gated URLs that could block external CSS.
+      {
+        name: 'inline-production-css',
+        apply: 'build',
+        closeBundle(error?: Error): void {
+          if (error) {
+            return;
+          }
+          const distDir = path.resolve(import.meta.dirname, 'dist');
+          const indexPath = path.join(distDir, 'index.html');
+          if (!fs.existsSync(indexPath)) {
+            return;
+          }
+          let html = fs.readFileSync(indexPath, 'utf8');
+          const linkRegex = /<link\s+rel="stylesheet"[^>]*href="\/?(assets\/[^"]+\.css)"[^>]*>/gi;
+          html = html.replace(linkRegex, (match, relCssPath: string) => {
+            const fullCssPath = path.join(distDir, relCssPath);
+            if (fs.existsSync(fullCssPath)) {
+              const cssContent = fs.readFileSync(fullCssPath, 'utf8').replace(/<\/style/gi, '<\\/style');
+              return `<style id="karar-inlined-css">${cssContent}</style>`;
+            }
+            return match.replace(/\s+crossorigin(="[^"]*")?/gi, '');
+          });
+          fs.writeFileSync(indexPath, html, 'utf8');
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Also removes unreferenced chat attachment folder from dist/.
@@ -126,6 +118,7 @@ export default defineConfig(() => {
       },
     },
     build: {
+      cssCodeSplit: false,
       chunkSizeWarningLimit: 750,
       rolldownOptions: {
         output: {

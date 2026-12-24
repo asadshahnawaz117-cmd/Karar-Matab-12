@@ -1,5 +1,4 @@
 import { createRoot } from 'react-dom/client';
-import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import './index.css';
@@ -14,22 +13,18 @@ if (typeof window !== 'undefined') {
     }
   });
 
+  // Ensure any previously installed stale service worker is unregistered and caches purged
   if ('serviceWorker' in navigator) {
-    if (import.meta.env.PROD) {
-      registerSW({
-        immediate: true,
-        onRegisteredSW(_url, reg) {
-          if (reg) {
-            void reg.update();
-          }
-        },
-      });
-    } else {
-      // Never leave a stale dev service worker intercepting preview/published routes
-      void navigator.serviceWorker.getRegistrations().then((regs) => {
-        regs.forEach((r) => void r.unregister());
-      });
-    }
+    void navigator.serviceWorker
+      .getRegistrations()
+      .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+      .catch(() => {});
+  }
+  if ('caches' in window) {
+    void caches
+      .keys()
+      .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+      .catch(() => {});
   }
 }
 

@@ -1,3 +1,6 @@
+import heroBottlesImg from '../assets/images/karar_hero_bottles_1796301176209.jpg';
+import heroProductsImg from '../assets/images/karar_matab_hero_products_1796120003402.jpg';
+
 export type HealthCategoryId =
   | 'all'
   | 'Piles & Gut Care'
@@ -125,7 +128,7 @@ export const HERO_SLIDES: HeroSlideItem[] = [
     badgeBottom: 'OFF',
     primaryCta: 'Shop Herbal Deals',
     secondaryCta: 'Book Your Remedy Today!',
-    image: '/src/assets/images/karar_hero_bottles_1796301176209.jpg',
+    image: heroBottlesImg,
     caption: '360+ classical Unani formulations prepared with pure botanicals.',
   },
   {
@@ -137,7 +140,7 @@ export const HERO_SLIDES: HeroSlideItem[] = [
     badgeBottom: 'NOW',
     primaryCta: 'Shop Herbal Deals',
     secondaryCta: 'Book Your Remedy Today!',
-    image: '/src/assets/images/karar_hero_bottles_1796301176209.jpg',
+    image: heroBottlesImg,
     caption: 'Classical Unani remedies prepared with laboratory-tested raw botanicals.',
   },
   {
@@ -149,7 +152,7 @@ export const HERO_SLIDES: HeroSlideItem[] = [
     badgeBottom: 'OVER RS. 2000',
     primaryCta: 'Shop Herbal Deals',
     secondaryCta: 'Book Your Remedy Today!',
-    image: '/src/assets/images/karar_matab_hero_products_1796120003402.jpg',
+    image: heroProductsImg,
     caption: 'Pick any 3 classical remedies for gut, immunity, or daily vitality.',
   },
 ];
