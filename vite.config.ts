@@ -55,8 +55,12 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,webp,woff,woff2}'],
-          globIgnores: ['**/assets/aistudio/**'],
+          cleanupOutdatedCaches: true,
+          skipWaiting: true,
+          clientsClaim: true,
+          navigateFallback: null,
+          globPatterns: ['**/*.{ico,png,svg,webp,woff,woff2}'],
+          globIgnores: ['**/assets/aistudio/**', '**/index.html'],
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           runtimeCaching: [
             {
@@ -90,13 +94,12 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
-          type: 'module',
+          enabled: false,
         },
       }),
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds. Do not remove.
+      // in production builds. Also removes unreferenced chat attachment folder from dist/.
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
@@ -109,6 +112,10 @@ export default defineConfig(() => {
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+          }
+          const distChatAttachments = path.resolve(distDir, 'assets/aistudio');
+          if (fs.existsSync(distChatAttachments)) {
+            fs.rmSync(distChatAttachments, {recursive: true, force: true});
           }
         },
       },

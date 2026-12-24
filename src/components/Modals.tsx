@@ -21,6 +21,13 @@ import {
   Download,
   ExternalLink,
   Sparkles,
+  TicketPercent,
+  Heart,
+  GitCompareArrows,
+  Truck,
+  CreditCard,
+  ShieldCheck,
+  Zap,
 } from 'lucide-react';
 import {
   ProductItem,
@@ -39,6 +46,23 @@ import {
 } from '../lib/email';
 import { AnimatedCheckmark, EASE_PRO, SPRING_BOUNCY } from './MotionPrimitives';
 import { FrostRevealImage } from './FrostRevealImage';
+import {
+  CurrencyCode,
+  DEFAULT_COUPONS,
+  InventoryEntry,
+  PAYMENT_METHODS,
+  PRODUCT_VARIATIONS,
+  PaymentMethodId,
+  ProductReview,
+  ProductVariation,
+  SavedAddress,
+  WooCoupon,
+  computeVariationPrice,
+  formatMoney,
+  getProductInventory,
+  getSeededReviewsForProduct,
+  validateAndApplyCoupon,
+} from '../lib/woocommerce';
 
 export interface CartEntry {
   id: string;
@@ -72,6 +96,16 @@ interface CartDrawerProps {
     itemsCount: number;
     totalAmount: number;
   }) => Promise<string | null>;
+  // WooCommerce enhancements (optional with clean defaults)
+  allProducts?: ProductItem[];
+  onQuickAddProduct?: (product: ProductItem, qty?: number) => void;
+  coupons?: WooCoupon[];
+  pendingCouponCode?: string | null;
+  onClearPendingCoupon?: () => void;
+  freeDeliveryThreshold?: number;
+  savedAddresses?: SavedAddress[];
+  currency?: CurrencyCode;
+  onDecrementStock?: (cartItems: CartEntry[]) => void;
 }
 
 export function CartDrawer({
@@ -87,6 +121,15 @@ export function CartDrawer({
   savedOrders = [],
   onSignIn,
   onPlaceOrder,
+  allProducts = [],
+  onQuickAddProduct,
+  coupons = DEFAULT_COUPONS,
+  pendingCouponCode = null,
+  onClearPendingCoupon,
+  freeDeliveryThreshold = 2000,
+  savedAddresses = [],
+  currency = 'PKR',
+  onDecrementStock,
 }: CartDrawerProps) {
   const [step, setStep] = useState<'cart' | 'checkout' | 'confirmed'>('cart');
   const [customer, setCustomer] = useState({
@@ -95,7 +138,12 @@ export function CartDrawer({
     phone: '',
     city: '',
     address: '',
+    orderNotes: '',
   });
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodId>('cod');
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCouponCode, setAppliedCouponCode] = useState<string | null>(null);
+  const [couponFeedback, setCouponFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [emailStatus, setEmailStatus] = useState<EmailDispatchStatus>('sending');
   const [receiptImageUrl, setReceiptImageUrl] = useState('');
@@ -108,15 +156,72 @@ export function CartDrawer({
   }, [userEmail]);
 
   const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const deliveryFee = subtotal >= 2000 || subtotal === 0 ? 0 : 200;
-  const total = subtotal + deliveryFee;
+
+  // Apply coupon forwarded from My Account modal
+  React.useEffect(() => {
+    if (open && pendingCouponCode) {
+      setCouponInput(pendingCouponCode);
+      const res = validateAndApplyCoupon(pendingCouponCode, subtotal, coupons);
+      if (res.valid) {
+        setAppliedCouponCode(pendingCouponCode.toUpperCase());
+        setCouponFeedback({ ok: true, msg: res.message });
+      } else {
+        setCouponFeedback({ ok: false, msg: res.message });
+      }
+      onClearPendingCoupon?.();
+    }
+  }, [open, pendingCouponCode, subtotal, coupons, onClearPendingCoupon]);
+
+  const couponEval = React.useMemo(() => {
+    if (!appliedCouponCode) return { valid: false, discountAmount: 0, freeShipping: false, message: '' };
+    return validateAndApplyCoupon(appliedCouponCode, subtotal, coupons);
+  }, [appliedCouponCode, subtotal, coupons]);
+
+  const discountAmount = couponEval.valid ? couponEval.discountAmount : 0;
+  const threshold = Math.max(500, freeDeliveryThreshold || 2000);
+  const effectiveSubtotal = Math.max(0, subtotal - discountAmount);
+  const deliveryFee =
+    subtotal === 0 || subtotal >= threshold || couponEval.freeShipping ? 0 : 200;
+  const total = effectiveSubtotal + deliveryFee;
+  const freeShipPct = Math.min(100, Math.round((subtotal / threshold) * 100));
+
+  const crossSellProducts = React.useMemo(() => {
+    if (!allProducts.length) return [];
+    const inCartIds = new Set(items.map((i) => i.id.split('__')[0]));
+    return allProducts.filter((p) => !inCartIds.has(p.id)).slice(0, 3);
+  }, [allProducts, items]);
+
+  const handleApplyCoupon = (raw?: string) => {
+    const codeToTry = (raw ?? couponInput).trim().toUpperCase();
+    const res = validateAndApplyCoupon(codeToTry, subtotal, coupons);
+    if (res.valid) {
+      setAppliedCouponCode(codeToTry);
+      setCouponInput(codeToTry);
+      setCouponFeedback({ ok: true, msg: res.message });
+    } else {
+      setCouponFeedback({ ok: false, msg: res.message });
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCouponCode(null);
+    setCouponInput('');
+    setCouponFeedback(null);
+  };
 
   const handleConfirmOrder = async (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
     setSubmitting(true);
     try {
-      const itemsSummary = items.map((i) => `${i.name} x${i.quantity}`).join(', ');
+      const baseSummary = items.map((i) => `${i.name}${i.meta ? ` (${i.meta})` : ''} x${i.quantity}`).join(', ');
+      const payLabel = PAYMENT_METHODS.find((m) => m.id === paymentMethod)?.shortLabel || 'COD';
+      const metaBits = [
+        `Pay: ${payLabel}`,
+        couponEval.valid && appliedCouponCode ? `Coupon: ${appliedCouponCode} (-Rs.${discountAmount})` : '',
+        customer.orderNotes.trim() ? `Note: ${customer.orderNotes.trim()}` : '',
+      ].filter(Boolean);
+      const itemsSummary = `${baseSummary}${metaBits.length ? ` | ${metaBits.join(' | ')}` : ''}`.slice(0, 1180);
       const itemsCount = items.reduce((s, i) => s + i.quantity, 0);
       const cleanEmail = customer.email.trim();
       let finalOrderId = `KM-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
@@ -151,6 +256,8 @@ export function CartDrawer({
         }
       }
 
+      onDecrementStock?.(items);
+
       const payload: OrderEmailPayload = {
         orderId: finalOrderId,
         customerName: customer.name.trim(),
@@ -177,6 +284,9 @@ export function CartDrawer({
       setEmailStatus('sending');
       setStep('confirmed');
       onClearCart();
+      setAppliedCouponCode(null);
+      setCouponInput('');
+      setCouponFeedback(null);
 
       void sendOrderEmailToOwner(payload, pngUrl)
         .then((res) => {
@@ -444,12 +554,38 @@ export function CartDrawer({
             </div>
           ) : step === 'cart' ? (
             <div className="space-y-3.5">
-              {subtotal < 2000 && (
-                <div className="px-3.5 py-2.5 rounded-lg bg-[#FAF4DF] border border-[#E5CE8B] text-xs text-stone-800">
-                  Add <span className="font-bold text-[#064E2B] tabular-nums">Rs. {(2000 - subtotal).toLocaleString()}</span> more for{' '}
-                  <span className="font-semibold">Free Nationwide Delivery</span>.
+              {/* WooCommerce Free Shipping Progress Bar */}
+              <div className="px-3.5 py-2.5 rounded-xl bg-[#FAF4DF] border border-[#E5CE8B] text-xs text-stone-800 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-semibold">
+                    <Truck className="w-3.5 h-3.5 text-[#064E2B]" />
+                    {deliveryFee === 0 ? (
+                      <span className="text-[#064E2B] font-bold">
+                        Free Nationwide Delivery unlocked!
+                      </span>
+                    ) : (
+                      <span>
+                        Add{' '}
+                        <strong className="text-[#064E2B] tabular-nums">
+                          {formatMoney(Math.max(0, threshold - subtotal), currency)}
+                        </strong>{' '}
+                        for <strong className="text-[#064E2B]">Free Delivery</strong>
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-[10px] font-bold text-[#064E2B] tabular-nums">
+                    {deliveryFee === 0 ? '100%' : `${freeShipPct}%`}
+                  </span>
                 </div>
-              )}
+                <div className="h-1.5 w-full rounded-full bg-white/90 overflow-hidden">
+                  <motion.div
+                    initial={{ width: 0 }}
+                    animate={{ width: `${deliveryFee === 0 ? 100 : freeShipPct}%` }}
+                    transition={{ duration: 0.45, ease: EASE_PRO }}
+                    className="h-full rounded-full bg-gradient-to-r from-[#064E2B] via-[#0A6338] to-[#E5C143]"
+                  />
+                </div>
+              </div>
               <AnimatePresence mode="popLayout">
                 {items.map((item) => (
                   <motion.div
@@ -506,21 +642,145 @@ export function CartDrawer({
                   </motion.div>
                 ))}
               </AnimatePresence>
+
+              {/* WooCommerce Coupon Code Box */}
+              <div className="pt-2 space-y-2 border-t border-stone-200">
+                <div className="flex items-center gap-1.5 text-xs font-bold text-stone-800">
+                  <TicketPercent className="w-4 h-4 text-[#064E2B]" />
+                  <span>Have a Promo Coupon?</span>
+                </div>
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={couponInput}
+                    onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                    placeholder="Enter code (e.g. HIKMAT10)"
+                    className="flex-1 h-9 px-3 rounded-lg border border-stone-300 bg-white text-xs font-mono uppercase focus:outline-none focus:border-[#064E2B]"
+                  />
+                  {appliedCouponCode ? (
+                    <button
+                      type="button"
+                      onClick={handleRemoveCoupon}
+                      className="px-3 h-9 rounded-lg border border-red-200 bg-red-50 text-red-700 text-xs font-bold cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => handleApplyCoupon()}
+                      className="px-3.5 h-9 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white text-xs font-bold cursor-pointer"
+                    >
+                      Apply
+                    </button>
+                  )}
+                </div>
+                {couponFeedback && (
+                  <p
+                    className={`text-[11px] font-semibold ${
+                      couponFeedback.ok ? 'text-emerald-700' : 'text-red-600'
+                    }`}
+                  >
+                    {couponFeedback.msg}
+                  </p>
+                )}
+                {!appliedCouponCode && coupons.filter((c) => c.active).length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {coupons
+                      .filter((c) => c.active)
+                      .slice(0, 3)
+                      .map((c) => (
+                        <button
+                          key={c.code}
+                          type="button"
+                          onClick={() => handleApplyCoupon(c.code)}
+                          className="px-2 py-0.5 rounded-full border border-dashed border-[#064E2B]/40 bg-[#FAF4DF]/60 text-[10px] font-mono font-bold text-[#064E2B] hover:bg-[#DCEEE1] cursor-pointer"
+                        >
+                          {c.code}
+                        </button>
+                      ))}
+                  </div>
+                )}
+              </div>
+
+              {/* WooCommerce Cross-Sells inside Cart */}
+              {crossSellProducts.length > 0 && onQuickAddProduct && (
+                <div className="pt-3 border-t border-stone-200 space-y-2">
+                  <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#064E2B]">
+                    Frequently Bought Together
+                  </p>
+                  <div className="space-y-2">
+                    {crossSellProducts.map((cp) => (
+                      <div
+                        key={cp.id}
+                        className="flex items-center gap-2.5 p-2 rounded-xl border border-stone-200 bg-stone-50"
+                      >
+                        <img
+                          src={cp.image}
+                          alt={cp.name}
+                          className="w-10 h-10 object-contain rounded-lg bg-white p-0.5 shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[11px] font-bold text-stone-900 truncate">{cp.name}</p>
+                          <p className="text-[11px] font-extrabold text-[#064E2B] tabular-nums">
+                            {formatMoney(cp.price, currency)}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onQuickAddProduct(cp, 1)}
+                          className="px-2.5 py-1 rounded-lg bg-[#064E2B] text-white text-[10px] font-bold cursor-pointer shrink-0"
+                        >
+                          + Add
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <form id="cod-checkout-form" onSubmit={handleConfirmOrder} className="space-y-4">
               <div className="p-3.5 rounded-xl bg-[#DCEEE1]/50 border border-[#C5DFCD] text-xs text-[#064E2B] font-medium space-y-2">
-                <p>Cash on Delivery (COD) — Pay only when your sealed herbal parcel arrives.</p>
+                <p>Select your preferred payment method &amp; confirm delivery details.</p>
                 {!isSignedIn && onSignIn && (
                   <button
                     type="button"
                     onClick={onSignIn}
                     className="text-xs font-bold underline underline-offset-2 text-[#064E2B] cursor-pointer"
                   >
-                    Sign in with Google to save order history
+                    Sign in to save order history
                   </button>
                 )}
               </div>
+
+              {/* Saved Addresses Quick Fill */}
+              {savedAddresses.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-bold text-stone-700">Quick-fill Saved Address:</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {savedAddresses.map((addr) => (
+                      <button
+                        key={addr.id}
+                        type="button"
+                        onClick={() =>
+                          setCustomer((prev) => ({
+                            ...prev,
+                            name: addr.fullName,
+                            phone: addr.phone,
+                            city: addr.city,
+                            address: addr.address,
+                          }))
+                        }
+                        className="px-2.5 py-1 rounded-lg border border-[#064E2B]/30 bg-[#FAF4DF] text-[11px] font-bold text-[#064E2B] cursor-pointer"
+                      >
+                        {addr.label}: {addr.city}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div>
                 <label className="block text-xs font-semibold text-stone-700 mb-1">Full Name</label>
                 <input
@@ -570,12 +830,68 @@ export function CartDrawer({
                 <label className="block text-xs font-semibold text-stone-700 mb-1">Complete Delivery Address</label>
                 <textarea
                   required
-                  rows={3}
+                  rows={2}
                   value={customer.address}
                   onChange={(e) => setCustomer({ ...customer, address: e.target.value })}
                   placeholder="House, street, sector/block, landmark..."
                   className="w-full p-3 rounded-lg border border-stone-300 text-sm focus:outline-none focus:border-[#064E2B]"
                 />
+              </div>
+
+              {/* WooCommerce Order Notes */}
+              <div>
+                <label className="block text-xs font-semibold text-stone-700 mb-1">
+                  Order Notes <span className="text-stone-400 font-normal">(Optional)</span>
+                </label>
+                <input
+                  type="text"
+                  value={customer.orderNotes}
+                  onChange={(e) => setCustomer({ ...customer, orderNotes: e.target.value })}
+                  placeholder="e.g. Call before delivery, preferred time..."
+                  className="w-full h-10 px-3 rounded-lg border border-stone-300 text-xs focus:outline-none focus:border-[#064E2B]"
+                />
+              </div>
+
+              {/* WooCommerce Payment Methods */}
+              <div className="space-y-2">
+                <p className="flex items-center gap-1.5 text-xs font-bold text-stone-800">
+                  <CreditCard className="w-3.5 h-3.5 text-[#064E2B]" />
+                  <span>Payment Method</span>
+                </p>
+                <div className="space-y-1.5">
+                  {PAYMENT_METHODS.map((pm) => {
+                    const selected = paymentMethod === pm.id;
+                    return (
+                      <label
+                        key={pm.id}
+                        className={`block p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
+                          selected
+                            ? 'border-[#064E2B] bg-[#DCEEE1]/45'
+                            : 'border-stone-200 bg-white hover:border-stone-300'
+                        }`}
+                      >
+                        <div className="flex items-start gap-2">
+                          <input
+                            type="radio"
+                            name="woo_payment_method"
+                            checked={selected}
+                            onChange={() => setPaymentMethod(pm.id)}
+                            className="mt-0.5 accent-[#064E2B]"
+                          />
+                          <div>
+                            <p className="font-bold text-stone-900">{pm.label}</p>
+                            <p className="text-[11px] text-stone-600">{pm.subtitle}</p>
+                            {selected && pm.id !== 'cod' && (
+                              <p className="text-[10px] text-[#064E2B] font-semibold mt-1">
+                                {pm.instructions}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
               </div>
             </form>
           )}
@@ -586,17 +902,23 @@ export function CartDrawer({
             <div className="space-y-1 text-sm">
               <div className="flex justify-between text-stone-600">
                 <span>Subtotal</span>
-                <span className="tabular-nums font-medium">Rs. {subtotal.toLocaleString()}</span>
+                <span className="tabular-nums font-medium">{formatMoney(subtotal, currency)}</span>
               </div>
+              {discountAmount > 0 && (
+                <div className="flex justify-between text-emerald-700 font-semibold text-xs">
+                  <span>Coupon ({appliedCouponCode})</span>
+                  <span className="tabular-nums">− {formatMoney(discountAmount, currency)}</span>
+                </div>
+              )}
               <div className="flex justify-between text-stone-600">
                 <span>Delivery</span>
                 <span className="tabular-nums font-medium">
-                  {deliveryFee === 0 ? 'FREE' : `Rs. ${deliveryFee}`}
+                  {deliveryFee === 0 ? 'FREE' : formatMoney(deliveryFee, currency)}
                 </span>
               </div>
               <div className="flex justify-between text-base font-bold text-stone-900 pt-1.5 border-t border-stone-200">
-                <span>Total (COD)</span>
-                <span className="text-[#064E2B] tabular-nums">Rs. {total.toLocaleString()}</span>
+                <span>Total ({PAYMENT_METHODS.find((m) => m.id === paymentMethod)?.shortLabel || 'COD'})</span>
+                <span className="text-[#064E2B] tabular-nums">{formatMoney(total, currency)}</span>
               </div>
             </div>
 
@@ -831,24 +1153,114 @@ interface ProductDetailModalProps {
   product: ProductItem | null;
   onClose: () => void;
   onAddToCart: (product: ProductItem, qty: number) => void;
+  // WooCommerce Quick View enhancements
+  allProducts?: ProductItem[];
+  onSelectProduct?: (product: ProductItem) => void;
+  onBuyNow?: (product: ProductItem, qty: number) => void;
+  wishlistIds?: string[];
+  onToggleWishlist?: (productId: string) => void;
+  compareIds?: string[];
+  onToggleCompare?: (productId: string) => void;
+  inventoryMap?: Record<string, InventoryEntry>;
+  currency?: CurrencyCode;
+  reviews?: ProductReview[];
+  onSubmitReview?: (review: Omit<ProductReview, 'id' | 'createdAt'>) => void;
+  userName?: string | null;
 }
 
-export function ProductDetailModal({ product, onClose, onAddToCart }: ProductDetailModalProps) {
+export function ProductDetailModal({
+  product,
+  onClose,
+  onAddToCart,
+  allProducts = [],
+  onSelectProduct,
+  onBuyNow,
+  wishlistIds = [],
+  onToggleWishlist,
+  compareIds = [],
+  onToggleCompare,
+  inventoryMap = {},
+  currency = 'PKR',
+  reviews = [],
+  onSubmitReview,
+  userName,
+}: ProductDetailModalProps) {
   const [qty, setQty] = useState(1);
+  const [variation, setVariation] = useState<ProductVariation>(PRODUCT_VARIATIONS[0]);
+  const [activeTab, setActiveTab] = useState<'details' | 'shipping' | 'reviews'>('details');
+  const [reviewForm, setReviewForm] = useState({
+    author: userName || '',
+    rating: 5,
+    title: '',
+    comment: '',
+  });
+  const [reviewSubmitted, setReviewSubmitted] = useState(false);
 
   React.useEffect(() => {
     setQty(1);
-  }, [product]);
+    setVariation(PRODUCT_VARIATIONS[0]);
+    setActiveTab('details');
+    setReviewSubmitted(false);
+    setReviewForm({ author: userName || '', rating: 5, title: '', comment: '' });
+  }, [product, userName]);
+
+  const productReviews = React.useMemo(() => {
+    if (!product) return [];
+    const custom = reviews.filter((r) => r.productId === product.id);
+    const seeded = getSeededReviewsForProduct(product);
+    return [...custom, ...seeded];
+  }, [product, reviews]);
+
+  const relatedProducts = React.useMemo(() => {
+    if (!product || !allProducts.length) return [];
+    const sameCat = allProducts.filter((p) => p.id !== product.id && p.category === product.category);
+    const others = allProducts.filter((p) => p.id !== product.id && p.category !== product.category);
+    return [...sameCat, ...others].slice(0, 3);
+  }, [product, allProducts]);
+
+  const inv = product ? getProductInventory(product, inventoryMap) : null;
+  const activePrice = product ? computeVariationPrice(product.price, variation) : 0;
+  const activeSku = inv ? `${inv.sku}-${variation.skuSuffix}` : '';
+  const isWish = product ? wishlistIds.includes(product.id) : false;
+  const isCmp = product ? compareIds.includes(product.id) : false;
+
+  const buildVariantProduct = (base: ProductItem): ProductItem => {
+    if (variation.id === 'standard') return base;
+    return {
+      ...base,
+      id: `${base.id}__${variation.id}`,
+      name: `${base.name} (${variation.label})`,
+      price: activePrice,
+      originalPrice: base.price * variation.multiplier,
+      weight: `${variation.multiplier}× ${base.weight}`,
+    };
+  };
+
+  const handleReviewSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!product || !onSubmitReview || !reviewForm.author.trim() || !reviewForm.comment.trim()) return;
+    onSubmitReview({
+      productId: product.id,
+      author: reviewForm.author.trim(),
+      rating: reviewForm.rating,
+      title: reviewForm.title.trim() || 'Verified Customer Review',
+      comment: reviewForm.comment.trim(),
+      verifiedBuyer: true,
+    });
+    setReviewForm({ author: userName || '', rating: 5, title: '', comment: '' });
+    setReviewSubmitted(true);
+  };
 
   return (
     <AnimatePresence>
-      {product && (
+      {product && inv && (
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]"
+          onClick={onClose}
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-[2px]"
         >
           <motion.div
             role="dialog"
@@ -858,120 +1270,402 @@ export function ProductDetailModal({ product, onClose, onAddToCart }: ProductDet
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.94, y: 12 }}
             transition={SPRING_BOUNCY}
-            className="w-full max-w-xl bg-white rounded-2xl shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-2xl max-h-[90vh] bg-white rounded-2xl shadow-2xl overflow-y-auto"
           >
-        <div className="p-6 grid grid-cols-1 sm:grid-cols-5 gap-6 items-start">
-          <div className="sm:col-span-2 bg-stone-50 rounded-xl border border-stone-200 p-4 flex items-center justify-center relative overflow-hidden">
-            {product.discountBadge && (
-              <span className="absolute top-2.5 left-2.5 z-20 px-2 py-0.5 rounded bg-[#E02424] text-white text-[11px] font-bold">
-                {product.discountBadge}
-              </span>
-            )}
-            <motion.div
-              initial={{ scale: 0.86, rotate: -4 }}
-              animate={{ scale: 1, rotate: 0 }}
-              transition={SPRING_BOUNCY}
-              whileHover={{ scale: 1.07 }}
-              className="w-36 h-36"
-            >
-              <FrostRevealImage
-                src={product.image}
-                alt={product.name}
-                variant="card"
-                replayKey={product.id}
-                replayOnScroll={false}
-                delay={0.08}
-                duration={0.95}
-                className="w-full h-full flex items-center justify-center rounded-lg"
-                imgClassName="w-full h-full object-contain"
-              />
-            </motion.div>
-          </div>
+            <div className="p-5 sm:p-6 grid grid-cols-1 sm:grid-cols-5 gap-5 items-start">
+              {/* Left Image Panel */}
+              <div className="sm:col-span-2 space-y-3">
+                <div className="bg-stone-50 rounded-xl border border-stone-200 p-4 flex items-center justify-center relative overflow-hidden">
+                  {product.discountBadge && (
+                    <span className="absolute top-2.5 left-2.5 z-20 px-2 py-0.5 rounded bg-[#E02424] text-white text-[11px] font-bold">
+                      {product.discountBadge}
+                    </span>
+                  )}
+                  <motion.div
+                    initial={{ scale: 0.86, rotate: -4 }}
+                    animate={{ scale: 1, rotate: 0 }}
+                    transition={SPRING_BOUNCY}
+                    whileHover={{ scale: 1.07 }}
+                    className="w-40 h-40"
+                  >
+                    <FrostRevealImage
+                      src={product.image}
+                      alt={product.name}
+                      variant="card"
+                      replayKey={product.id}
+                      replayOnScroll={false}
+                      delay={0.08}
+                      duration={0.95}
+                      className="w-full h-full flex items-center justify-center rounded-lg"
+                      imgClassName="w-full h-full object-contain"
+                    />
+                  </motion.div>
+                </div>
 
-          <div className="sm:col-span-3 space-y-3">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="text-xs font-semibold text-[#064E2B] uppercase tracking-wide">
-                  {product.category} · {product.weight}
+                {/* SKU + Stock + Wishlist/Compare */}
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span className="font-mono text-stone-500">SKU: {activeSku}</span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full font-bold ${
+                      inv.status === 'outofstock'
+                        ? 'bg-red-100 text-red-700'
+                        : inv.status === 'lowstock'
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-emerald-100 text-emerald-800'
+                    }`}
+                  >
+                    {inv.label}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  {onToggleWishlist && (
+                    <button
+                      type="button"
+                      onClick={() => onToggleWishlist(product.id)}
+                      className={`py-2 px-2 rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                        isWish
+                          ? 'bg-rose-50 border-rose-300 text-rose-600'
+                          : 'bg-white border-stone-200 text-stone-700 hover:border-rose-300'
+                      }`}
+                    >
+                      <Heart className={`w-3.5 h-3.5 ${isWish ? 'fill-current' : ''}`} />
+                      <span>{isWish ? 'Saved' : 'Wishlist'}</span>
+                    </button>
+                  )}
+                  {onToggleCompare && (
+                    <button
+                      type="button"
+                      onClick={() => onToggleCompare(product.id)}
+                      className={`py-2 px-2 rounded-lg border text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                        isCmp
+                          ? 'bg-[#DCEEE1] border-[#064E2B] text-[#064E2B]'
+                          : 'bg-white border-stone-200 text-stone-700 hover:border-[#064E2B]'
+                      }`}
+                    >
+                      <GitCompareArrows className="w-3.5 h-3.5" />
+                      <span>{isCmp ? 'Comparing' : 'Compare'}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Right Details Panel */}
+              <div className="sm:col-span-3 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="text-[11px] font-bold text-[#064E2B] uppercase tracking-wide">
+                      {product.category} · {variation.multiplier}× {product.weight}
+                    </p>
+                    <h3 className="text-lg font-extrabold text-stone-900 mt-0.5 leading-snug">
+                      {product.name}
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Close product details"
+                    className="p-1 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-100 cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-1.5 text-xs text-stone-600">
+                  <div className="flex items-center text-amber-400">
+                    {[...Array(5)].map((_, i) => (
+                      <Star key={i} className="w-3.5 h-3.5 fill-current" />
+                    ))}
+                  </div>
+                  <span className="font-semibold text-stone-800 tabular-nums">{product.rating}</span>
+                  <span>({product.reviewsCount + reviews.filter((r) => r.productId === product.id).length} reviews)</span>
+                </div>
+
+                <div className="flex items-baseline gap-2.5">
+                  <span className="text-2xl font-black text-[#064E2B] tabular-nums">
+                    {formatMoney(activePrice, currency)}
+                  </span>
+                  {variation.discountPct > 0 ? (
+                    <span className="text-sm text-stone-400 line-through tabular-nums">
+                      {formatMoney(product.price * variation.multiplier, currency)}
+                    </span>
+                  ) : product.originalPrice ? (
+                    <span className="text-sm text-stone-400 line-through tabular-nums">
+                      {formatMoney(product.originalPrice, currency)}
+                    </span>
+                  ) : null}
+                  {variation.badge && (
+                    <span className="px-2 py-0.5 rounded-full bg-[#E5C143] text-[#054424] text-[10px] font-black">
+                      {variation.badge}
+                    </span>
+                  )}
+                </div>
+
+                {/* WooCommerce Pack Size Variations */}
+                <div className="space-y-1.5">
+                  <p className="text-[11px] font-bold text-stone-700">Select Pack Option:</p>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {PRODUCT_VARIATIONS.map((v) => {
+                      const active = variation.id === v.id;
+                      const vPrice = computeVariationPrice(product.price, v);
+                      return (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => setVariation(v)}
+                          className={`p-2 rounded-xl border text-left transition-all cursor-pointer ${
+                            active
+                              ? 'border-[#064E2B] bg-[#DCEEE1]/55 ring-1 ring-[#064E2B]'
+                              : 'border-stone-200 bg-white hover:border-stone-300'
+                          }`}
+                        >
+                          <p className="text-[10px] font-extrabold text-stone-900 leading-tight">
+                            {v.label}
+                          </p>
+                          <p className="text-[11px] font-bold text-[#064E2B] tabular-nums mt-0.5">
+                            {formatMoney(vPrice, currency)}
+                          </p>
+                          {v.badge && (
+                            <span className="inline-block mt-0.5 text-[9px] font-black text-emerald-700">
+                              {v.badge}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Quantity + Add to Cart + Buy Now */}
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <div className="inline-flex items-center border border-stone-300 rounded-lg h-10">
+                    <button
+                      type="button"
+                      onClick={() => setQty(Math.max(1, qty - 1))}
+                      className="px-2.5 h-full text-stone-600 hover:bg-stone-100 cursor-pointer"
+                      aria-label="Decrease quantity"
+                    >
+                      <Minus className="w-4 h-4" />
+                    </button>
+                    <span className="px-2.5 text-sm font-bold tabular-nums">{qty}</span>
+                    <button
+                      type="button"
+                      onClick={() => setQty(qty + 1)}
+                      className="px-2.5 h-full text-stone-600 hover:bg-stone-100 cursor-pointer"
+                      aria-label="Increase quantity"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <motion.button
+                    type="button"
+                    disabled={inv.status === 'outofstock'}
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.95 }}
+                    transition={SPRING_BOUNCY}
+                    onClick={() => {
+                      onAddToCart(buildVariantProduct(product), qty);
+                      onClose();
+                    }}
+                    className="anim-sheen-btn flex-1 min-w-[120px] h-10 rounded-lg bg-[#064E2B] hover:bg-[#054424] disabled:opacity-50 text-white text-xs sm:text-sm font-bold transition-colors cursor-pointer"
+                  >
+                    {inv.status === 'outofstock' ? 'Out of Stock' : 'Add to Cart'}
+                  </motion.button>
+                  {onBuyNow && inv.status !== 'outofstock' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onBuyNow(buildVariantProduct(product), qty);
+                        onClose();
+                      }}
+                      className="h-10 px-3.5 rounded-lg bg-[#E5C143] hover:bg-[#d8b135] text-[#054424] text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Zap className="w-3.5 h-3.5 fill-current" />
+                      <span>Buy Now</span>
+                    </button>
+                  )}
+                </div>
+
+                {/* WooCommerce Product Tabs */}
+                <div className="pt-2 border-t border-stone-200 space-y-2.5">
+                  <div className="flex gap-1 border-b border-stone-200">
+                    {(
+                      [
+                        { id: 'details', label: 'Botanicals' },
+                        { id: 'shipping', label: 'Dosage & Shipping' },
+                        { id: 'reviews', label: `Reviews (${productReviews.length})` },
+                      ] as const
+                    ).map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setActiveTab(t.id)}
+                        className={`px-3 py-1.5 text-[11px] font-bold border-b-2 transition-colors cursor-pointer ${
+                          activeTab === t.id
+                            ? 'border-[#064E2B] text-[#064E2B]'
+                            : 'border-transparent text-stone-500 hover:text-stone-800'
+                        }`}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {activeTab === 'details' && (
+                    <div className="space-y-2 text-xs text-stone-600 leading-relaxed">
+                      <p>{product.description}</p>
+                      <div className="p-2.5 rounded-xl bg-[#FAF4DF]/70 border border-[#E5CE8B]">
+                        <p className="font-bold text-stone-800">Key Botanicals:</p>
+                        <p className="text-stone-700 mt-0.5">{product.ingredients.join(' · ')}</p>
+                      </div>
+                    </div>
+                  )}
+
+                  {activeTab === 'shipping' && (
+                    <div className="space-y-2 text-xs">
+                      <div className="p-2.5 rounded-xl bg-stone-50 border border-stone-200">
+                        <p className="font-bold text-stone-800">Recommended Dosage:</p>
+                        <p className="text-stone-600 mt-0.5">{product.dosage}</p>
+                      </div>
+                      <div className="flex items-start gap-2 text-stone-600">
+                        <Truck className="w-4 h-4 text-[#064E2B] shrink-0 mt-0.5" />
+                        <p>
+                          Dispatches in tamper-sealed packaging across Pakistan (2–4 business days). Free COD delivery on orders over Rs. 2,000.
+                        </p>
+                      </div>
+                      <div className="flex items-start gap-2 text-stone-600">
+                        <ShieldCheck className="w-4 h-4 text-[#064E2B] shrink-0 mt-0.5" />
+                        <p>100% pure Unani botanicals — zero synthetic steroids or harsh additives.</p>
+                      </div>
+                    </div>
+                  )}
+
+                  {activeTab === 'reviews' && (
+                    <div className="space-y-3">
+                      {onSubmitReview && (
+                        <form
+                          onSubmit={handleReviewSubmit}
+                          className="p-3 rounded-xl bg-stone-50 border border-stone-200 space-y-2 text-xs"
+                        >
+                          <p className="font-bold text-[#064E2B]">Write a Customer Review</p>
+                          <div className="flex items-center gap-1">
+                            {[1, 2, 3, 4, 5].map((starVal) => (
+                              <button
+                                key={starVal}
+                                type="button"
+                                onClick={() => setReviewForm({ ...reviewForm, rating: starVal })}
+                                className="cursor-pointer"
+                                aria-label={`Rate ${starVal} stars`}
+                              >
+                                <Star
+                                  className={`w-4 h-4 ${
+                                    starVal <= reviewForm.rating
+                                      ? 'fill-amber-400 text-amber-400'
+                                      : 'text-stone-300'
+                                  }`}
+                                />
+                              </button>
+                            ))}
+                          </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                            <input
+                              required
+                              type="text"
+                              placeholder="Your Name"
+                              value={reviewForm.author}
+                              onChange={(e) => setReviewForm({ ...reviewForm, author: e.target.value })}
+                              className="h-8 px-2.5 rounded-lg border border-stone-300 bg-white text-xs"
+                            />
+                            <input
+                              type="text"
+                              placeholder="Short Headline"
+                              value={reviewForm.title}
+                              onChange={(e) => setReviewForm({ ...reviewForm, title: e.target.value })}
+                              className="h-8 px-2.5 rounded-lg border border-stone-300 bg-white text-xs"
+                            />
+                          </div>
+                          <textarea
+                            required
+                            rows={2}
+                            placeholder="Share your experience with this remedy..."
+                            value={reviewForm.comment}
+                            onChange={(e) => setReviewForm({ ...reviewForm, comment: e.target.value })}
+                            className="w-full p-2 rounded-lg border border-stone-300 bg-white text-xs"
+                          />
+                          <div className="flex items-center justify-between">
+                            {reviewSubmitted ? (
+                              <span className="text-emerald-700 font-bold text-[11px]">
+                                Review posted! JazakAllah.
+                              </span>
+                            ) : (
+                              <span />
+                            )}
+                            <button
+                              type="submit"
+                              className="px-3 py-1.5 rounded-lg bg-[#064E2B] text-white text-[11px] font-bold cursor-pointer"
+                            >
+                              Submit Review
+                            </button>
+                          </div>
+                        </form>
+                      )}
+
+                      <div className="space-y-2 max-h-44 overflow-y-auto pr-1">
+                        {productReviews.map((rev) => (
+                          <div
+                            key={rev.id}
+                            className="p-2.5 rounded-xl border border-stone-200 bg-white text-xs space-y-1"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-stone-900">{rev.author}</span>
+                              <div className="flex items-center gap-0.5 text-amber-400">
+                                {[...Array(rev.rating)].map((_, i) => (
+                                  <Star key={i} className="w-3 h-3 fill-current" />
+                                ))}
+                              </div>
+                            </div>
+                            <p className="font-semibold text-[#064E2B] text-[11px]">{rev.title}</p>
+                            <p className="text-stone-600 text-[11px]">{rev.comment}</p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Related / Upsell Products Row */}
+            {relatedProducts.length > 0 && onSelectProduct && (
+              <div className="px-5 sm:px-6 pb-5 pt-3 border-t border-stone-200 bg-[#FAF7EE]/70">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#064E2B] mb-2.5">
+                  You May Also Like
                 </p>
-                <h3 className="text-lg font-bold text-stone-900 mt-0.5">{product.name}</h3>
+                <div className="grid grid-cols-3 gap-2.5">
+                  {relatedProducts.map((rp) => (
+                    <button
+                      key={rp.id}
+                      type="button"
+                      onClick={() => onSelectProduct(rp)}
+                      className="p-2 rounded-xl border border-stone-200 bg-white hover:border-[#064E2B]/40 text-left transition-colors cursor-pointer"
+                    >
+                      <div className="h-14 flex items-center justify-center bg-stone-50 rounded-lg mb-1.5">
+                        <img
+                          src={rp.image}
+                          alt={rp.name}
+                          className="max-h-full max-w-full object-contain"
+                        />
+                      </div>
+                      <p className="text-[11px] font-bold text-stone-900 line-clamp-1">{rp.name}</p>
+                      <p className="text-[11px] font-extrabold text-[#064E2B] tabular-nums">
+                        {formatMoney(rp.price, currency)}
+                      </p>
+                    </button>
+                  ))}
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close product details"
-                className="p-1 rounded-lg text-stone-400 hover:text-stone-700 hover:bg-stone-100"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="flex items-center gap-1.5 text-xs text-stone-600">
-              <div className="flex items-center text-amber-400">
-                {[...Array(5)].map((_, i) => (
-                  <Star key={i} className="w-3.5 h-3.5 fill-current" />
-                ))}
-              </div>
-              <span className="font-semibold text-stone-800 tabular-nums">{product.rating}</span>
-              <span>({product.reviewsCount} verified reviews)</span>
-            </div>
-
-            <div className="flex items-baseline gap-2.5">
-              <span className="text-2xl font-extrabold text-[#064E2B] tabular-nums">
-                Rs. {product.price.toLocaleString()}
-              </span>
-              {product.originalPrice && (
-                <span className="text-sm text-stone-400 line-through tabular-nums">
-                  Rs. {product.originalPrice.toLocaleString()}
-                </span>
-              )}
-            </div>
-
-            <p className="text-sm text-stone-600 leading-relaxed">{product.description}</p>
-
-            <div className="p-3 rounded-xl bg-[#FAF4DF]/70 border border-[#E5CE8B] space-y-1.5 text-xs">
-              <p className="font-bold text-stone-800">Key Botanicals:</p>
-              <p className="text-stone-700">{product.ingredients.join(' · ')}</p>
-              <p className="font-bold text-stone-800 pt-1">Recommended Dosage:</p>
-              <p className="text-stone-700">{product.dosage}</p>
-            </div>
-
-            <div className="flex items-center gap-3 pt-2">
-              <div className="inline-flex items-center border border-stone-300 rounded-lg h-10">
-                <button
-                  type="button"
-                  onClick={() => setQty(Math.max(1, qty - 1))}
-                  className="px-3 h-full text-stone-600 hover:bg-stone-100"
-                  aria-label="Decrease quantity"
-                >
-                  <Minus className="w-4 h-4" />
-                </button>
-                <span className="px-3 text-sm font-bold tabular-nums">{qty}</span>
-                <button
-                  type="button"
-                  onClick={() => setQty(qty + 1)}
-                  className="px-3 h-full text-stone-600 hover:bg-stone-100"
-                  aria-label="Increase quantity"
-                >
-                  <Plus className="w-4 h-4" />
-                </button>
-              </div>
-              <motion.button
-                type="button"
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.95 }}
-                transition={SPRING_BOUNCY}
-                onClick={() => {
-                  onAddToCart(product, qty);
-                  onClose();
-                }}
-                className="anim-sheen-btn flex-1 h-10 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white text-sm font-semibold transition-colors cursor-pointer"
-              >
-                Add to Cart
-              </motion.button>
-            </div>
-          </div>
-        </div>
+            )}
           </motion.div>
         </motion.div>
       )}

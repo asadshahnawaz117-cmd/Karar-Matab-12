@@ -58,6 +58,34 @@ import {
   WhatsAppOrderModal,
   UpcomingModal,
 } from './components/Modals';
+import {
+  CompareFloatingBar,
+  CompareModal,
+  MyAccountModal,
+  WishlistDrawer,
+} from './components/WooDrawers';
+import {
+  COMPARE_STORAGE_KEY,
+  CURRENCY_STORAGE_KEY,
+  CurrencyCode,
+  InventoryEntry,
+  ProductReview,
+  RECENT_STORAGE_KEY,
+  SavedAddress,
+  WISHLIST_STORAGE_KEY,
+  WooCoupon,
+  getProductInventory,
+  loadAllReviews,
+  loadCoupons,
+  loadInventoryMap,
+  loadSavedAddresses,
+  loadStringList,
+  saveAllReviews,
+  saveCoupons,
+  saveInventoryMap,
+  saveSavedAddresses,
+  saveStringList,
+} from './lib/woocommerce';
 import { HangingLampModal } from './components/HangingLampModal';
 import { ParticleLoginModal } from './components/ParticleLoginModal';
 import { FrostRevealImage } from './components/FrostRevealImage';
@@ -262,6 +290,123 @@ export default function App() {
   } | null>(null);
   const [cloudSyncing, setCloudSyncing] = useState(false);
   const [hasPendingCloudPublish, setHasPendingCloudPublish] = useState(false);
+
+  // WooCommerce Pro Storefront State
+  const [wishlistIds, setWishlistIds] = useState<string[]>(() => loadStringList(WISHLIST_STORAGE_KEY));
+  const [compareIds, setCompareIds] = useState<string[]>(() => loadStringList(COMPARE_STORAGE_KEY));
+  const [recentIds, setRecentIds] = useState<string[]>(() => loadStringList(RECENT_STORAGE_KEY));
+  const [currency, setCurrency] = useState<CurrencyCode>(() => {
+    try {
+      const raw = localStorage.getItem(CURRENCY_STORAGE_KEY) as CurrencyCode | null;
+      return raw && ['PKR', 'USD', 'GBP', 'AED'].includes(raw) ? raw : 'PKR';
+    } catch {
+      return 'PKR';
+    }
+  });
+  const [wooCoupons, setWooCoupons] = useState<WooCoupon[]>(() => loadCoupons());
+  const [wooInventory, setWooInventory] = useState<Record<string, InventoryEntry>>(() => loadInventoryMap());
+  const [wooReviews, setWooReviews] = useState<ProductReview[]>(() => loadAllReviews());
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>(() => loadSavedAddresses());
+  const [wishlistOpen, setWishlistOpen] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [myAccountOpen, setMyAccountOpen] = useState(false);
+  const [pendingCouponCode, setPendingCouponCode] = useState<string | null>(null);
+  const [trackOrderId, setTrackOrderId] = useState<string>('KM-3487');
+
+  const handleToggleWishlist = useCallback((productId: string) => {
+    setWishlistIds((prev) => {
+      const exists = prev.includes(productId);
+      const next = exists ? prev.filter((id) => id !== productId) : [productId, ...prev];
+      saveStringList(WISHLIST_STORAGE_KEY, next);
+      setToastMsg({ text: exists ? 'Removed from wishlist' : 'Saved to wishlist!' });
+      return next;
+    });
+  }, []);
+
+  const handleToggleCompare = useCallback((productId: string) => {
+    setCompareIds((prev) => {
+      if (prev.includes(productId)) {
+        const next = prev.filter((id) => id !== productId);
+        saveStringList(COMPARE_STORAGE_KEY, next);
+        return next;
+      }
+      if (prev.length >= 3) {
+        setToastMsg({ text: 'You can compare up to 3 products at once.' });
+        return prev;
+      }
+      const next = [...prev, productId];
+      saveStringList(COMPARE_STORAGE_KEY, next);
+      setToastMsg({ text: `Added to compare (${next.length}/3)` });
+      return next;
+    });
+  }, []);
+
+  const handleOpenProductWithHistory = useCallback((product: ProductItem) => {
+    setActiveProduct(product);
+    setRecentIds((prev) => {
+      const next = [product.id, ...prev.filter((id) => id !== product.id)].slice(0, 8);
+      saveStringList(RECENT_STORAGE_KEY, next);
+      return next;
+    });
+  }, []);
+
+  const handleCurrencyChange = useCallback((next: CurrencyCode) => {
+    setCurrency(next);
+    try {
+      localStorage.setItem(CURRENCY_STORAGE_KEY, next);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const handleSubmitReview = useCallback((review: Omit<ProductReview, 'id' | 'createdAt'>) => {
+    setWooReviews((prev) => {
+      const entry: ProductReview = {
+        ...review,
+        id: `rev-${Date.now()}-${Math.floor(Math.random() * 999)}`,
+        createdAt: new Date().toISOString(),
+      };
+      const next = [entry, ...prev];
+      saveAllReviews(next);
+      return next;
+    });
+    setToastMsg({ text: 'Thank you! Your review is now live.' });
+  }, []);
+
+  const handleSaveAddresses = useCallback((list: SavedAddress[]) => {
+    setSavedAddresses(list);
+    saveSavedAddresses(list);
+  }, []);
+
+  const handleDecrementStock = useCallback(
+    (cartItems: CartEntry[]) => {
+      setWooInventory((prev) => {
+        const next = { ...prev };
+        cartItems.forEach((ci) => {
+          const baseId = ci.id.split('__')[0];
+          const prod = products.find((p) => p.id === baseId);
+          if (!prod) return;
+          const mult = ci.id.includes('__course') ? 3 : ci.id.includes('__duo') ? 2 : 1;
+          const current = getProductInventory(prod, next);
+          next[prod.id] = {
+            stockQty: Math.max(0, current.qty - ci.quantity * mult),
+            lowThreshold: current.lowThreshold,
+          };
+        });
+        saveInventoryMap(next);
+        return next;
+      });
+    },
+    [products]
+  );
+
+  const recentProductsList = useMemo(
+    () =>
+      recentIds
+        .map((id) => products.find((p) => p.id === id))
+        .filter((p): p is ProductItem => Boolean(p)),
+    [recentIds, products]
+  );
 
   const pendingPublishTypeRef = useRef<'catalog' | 'settings' | 'reset' | null>(null);
   const cloudCustomizedRef = useRef(false);
@@ -1225,6 +1370,16 @@ export default function App() {
             currentGoogleEmail={activeUserEmail}
             onConnectAdminGoogle={handleGoogleAdminSignIn}
             onPublishCloudNow={() => void flushPendingCloudPublish('catalog')}
+            coupons={wooCoupons}
+            onUpdateCoupons={(next) => {
+              setWooCoupons(next);
+              saveCoupons(next);
+            }}
+            inventoryMap={wooInventory}
+            onUpdateInventoryMap={(next) => {
+              setWooInventory(next);
+              saveInventoryMap(next);
+            }}
           />
           <AnimatePresence>
             {toastMsg && (
@@ -1340,6 +1495,9 @@ export default function App() {
         isLightsOn={isLightsOn}
         onOpenLampModal={() => setIsLampModalOpen(true)}
         onOpenVoiceSearch={openVoiceAssistant}
+        wishlistCount={wishlistIds.length}
+        onOpenWishlist={() => setWishlistOpen(true)}
+        onOpenMyAccount={() => setMyAccountOpen(true)}
       />
 
 
@@ -1745,12 +1903,20 @@ export default function App() {
                 selectedCategory={selectedCategory}
                 highlightedTargetId={highlightedTargetId}
                 onSelectCategory={setSelectedCategory}
-                onSelectProduct={(p) => setActiveProduct(p)}
+                onSelectProduct={handleOpenProductWithHistory}
                 onAddToCart={addProductToCart}
                 onResetFilters={() => {
                   setSelectedCategory('all');
                   setSearchQuery('');
                 }}
+                wishlistIds={wishlistIds}
+                onToggleWishlist={handleToggleWishlist}
+                compareIds={compareIds}
+                onToggleCompare={handleToggleCompare}
+                inventoryMap={wooInventory}
+                currency={currency}
+                onCurrencyChange={handleCurrencyChange}
+                recentProducts={recentProductsList}
               />
             </ScrollDepthStage>
 
@@ -1854,13 +2020,21 @@ export default function App() {
             selectedCategory={selectedCategory}
             highlightedTargetId={highlightedTargetId}
             onSelectCategory={setSelectedCategory}
-            onSelectProduct={(p) => setActiveProduct(p)}
+            onSelectProduct={handleOpenProductWithHistory}
             onAddToCart={addProductToCart}
             onResetFilters={() => {
               setSelectedCategory('all');
               setSearchQuery('');
             }}
             showCategoryFilterBar
+            wishlistIds={wishlistIds}
+            onToggleWishlist={handleToggleWishlist}
+            compareIds={compareIds}
+            onToggleCompare={handleToggleCompare}
+            inventoryMap={wooInventory}
+            currency={currency}
+            onCurrencyChange={handleCurrencyChange}
+            recentProducts={recentProductsList}
           />
         )}
 
@@ -1960,6 +2134,7 @@ export default function App() {
 
         {activePage === 'track' && (
           <TrackOrderSection
+            initialOrderId={trackOrderId}
             onGoHome={() => navigateToSectionPage('home')}
             onContinueShopping={() => navigateToSectionPage('bestsellers')}
           />
@@ -2192,6 +2367,15 @@ export default function App() {
           }
           return orderId;
         }}
+        allProducts={products}
+        onQuickAddProduct={addProductToCart}
+        coupons={wooCoupons}
+        pendingCouponCode={pendingCouponCode}
+        onClearPendingCoupon={() => setPendingCouponCode(null)}
+        freeDeliveryThreshold={storeSettings.freeDeliveryThreshold}
+        savedAddresses={savedAddresses}
+        currency={currency}
+        onDecrementStock={handleDecrementStock}
       />
 
       <CustomBasketModal
@@ -2206,6 +2390,87 @@ export default function App() {
         product={activeProduct}
         onClose={() => setActiveProduct(null)}
         onAddToCart={addProductToCart}
+        allProducts={products}
+        onSelectProduct={handleOpenProductWithHistory}
+        onBuyNow={(prod, q) => {
+          addProductToCart(prod, q);
+          setCartOpen(true);
+        }}
+        wishlistIds={wishlistIds}
+        onToggleWishlist={handleToggleWishlist}
+        compareIds={compareIds}
+        onToggleCompare={handleToggleCompare}
+        inventoryMap={wooInventory}
+        currency={currency}
+        reviews={wooReviews}
+        onSubmitReview={handleSubmitReview}
+        userName={activeUserName}
+      />
+
+      <WishlistDrawer
+        open={wishlistOpen}
+        onClose={() => setWishlistOpen(false)}
+        wishlistIds={wishlistIds}
+        products={products}
+        inventoryMap={wooInventory}
+        currency={currency}
+        onRemove={handleToggleWishlist}
+        onAddToCart={addProductToCart}
+        onMoveAllToCart={() => {
+          const available = products.filter(
+            (p) => wishlistIds.includes(p.id) && getProductInventory(p, wooInventory).status !== 'outofstock'
+          );
+          available.forEach((p) => addProductToCart(p, 1));
+          setToastMsg({ text: `Moved ${available.length} item(s) to cart!`, showCart: true });
+        }}
+        onSelectProduct={handleOpenProductWithHistory}
+      />
+
+      <CompareFloatingBar
+        compareIds={compareIds}
+        products={products}
+        onOpenCompare={() => setCompareOpen(true)}
+        onClearCompare={() => {
+          setCompareIds([]);
+          saveStringList(COMPARE_STORAGE_KEY, []);
+        }}
+      />
+
+      <CompareModal
+        open={compareOpen}
+        onClose={() => setCompareOpen(false)}
+        compareIds={compareIds}
+        products={products}
+        inventoryMap={wooInventory}
+        currency={currency}
+        onRemove={handleToggleCompare}
+        onAddToCart={addProductToCart}
+      />
+
+      <MyAccountModal
+        open={myAccountOpen}
+        onClose={() => setMyAccountOpen(false)}
+        userName={activeUserName}
+        userEmail={activeUserEmail}
+        isSignedIn={isAccountSignedIn}
+        onSignIn={handleSignIn}
+        orders={savedOrders}
+        wishlistIds={wishlistIds}
+        products={products}
+        addresses={savedAddresses}
+        onSaveAddresses={handleSaveAddresses}
+        coupons={wooCoupons}
+        currency={currency}
+        onCurrencyChange={handleCurrencyChange}
+        onAddToCart={addProductToCart}
+        onTrackOrder={(oid) => {
+          setTrackOrderId(oid);
+          navigateToSectionPage('track');
+        }}
+        onApplyCouponAndOpenCart={(code) => {
+          setPendingCouponCode(code);
+          setCartOpen(true);
+        }}
       />
 
       <WhatsAppOrderModal
@@ -2302,6 +2567,16 @@ export default function App() {
             currentGoogleEmail={activeUserEmail}
             onConnectAdminGoogle={handleGoogleAdminSignIn}
             onPublishCloudNow={() => void flushPendingCloudPublish('catalog')}
+            coupons={wooCoupons}
+            onUpdateCoupons={(next) => {
+              setWooCoupons(next);
+              saveCoupons(next);
+            }}
+            inventoryMap={wooInventory}
+            onUpdateInventoryMap={(next) => {
+              setWooInventory(next);
+              saveInventoryMap(next);
+            }}
           />
         )}
       </AnimatePresence>

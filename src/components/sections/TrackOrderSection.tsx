@@ -29,22 +29,76 @@ export function TrackOrderSection({
   initialOrderId = 'KM-3487',
 }: TrackOrderSectionProps) {
   const [orderQuery, setOrderQuery] = useState(initialOrderId);
-  const [trackedOrder, setTrackedOrder] = useState({
-    id: initialOrderId,
-    title: 'Family Wellness & Syrup Bundle',
-    courier: 'TCS Courier',
-    trackingNumber: 'TCS-902814829',
-    city: 'Lahore',
-    address: 'Gulberg III, Lahore, Pakistan',
-    status: 'Out for delivery' as const,
-    statusNote: '1 stop away · arriving today',
-    items: [
-      { name: 'Family Wellness & Syrup Bundle', qty: 1, price: 2450 },
-    ],
-    subtotal: 2450,
-    deliveryFee: 0,
-    total: 2450,
-    date: '03-Dec-2026, 05:04 PM',
+  const lookupRealOrder = (idRaw: string) => {
+    const clean = idRaw.trim().toUpperCase();
+    if (!clean) return null;
+    try {
+      const raw = localStorage.getItem('mrherbal_admin_all_orders');
+      if (!raw) return null;
+      const list = JSON.parse(raw);
+      if (!Array.isArray(list)) return null;
+      return list.find((o: Record<string, unknown>) => {
+        const oid = String(o.orderId || '').toUpperCase();
+        return oid === clean || oid === `KM-${clean}`;
+      }) as Record<string, unknown> | undefined;
+    } catch {
+      return null;
+    }
+  };
+
+  const [trackedOrder, setTrackedOrder] = useState(() => {
+    const real = lookupRealOrder(initialOrderId);
+    if (real) {
+      const amt = Number(real.totalAmount || 0);
+      const statusStr = String(real.status || 'pending');
+      const statusLabel =
+        statusStr === 'confirmed'
+          ? 'Packed & Confirmed'
+          : statusStr === 'dispatched'
+            ? 'Out for delivery'
+            : statusStr === 'cancelled'
+              ? 'Cancelled'
+              : 'Order Received';
+      return {
+        id: String(real.orderId || initialOrderId),
+        title: String(real.itemsSummary || 'Karar Matab Herbal Order'),
+        courier: 'TCS Courier',
+        trackingNumber: `TCS-${String(real.orderId || '9028').slice(-6)}`,
+        city: String(real.city || 'Pakistan'),
+        address: String(real.address || ''),
+        status: statusLabel,
+        statusNote:
+          statusStr === 'confirmed'
+            ? 'Tamper-sealed parcel packed & ready for courier pickup'
+            : statusStr === 'dispatched'
+              ? 'Courier rider on the way'
+              : statusStr === 'cancelled'
+                ? 'This order was cancelled'
+                : 'Awaiting dispenser confirmation & packing',
+        items: [{ name: String(real.itemsSummary || 'Herbal Remedies'), qty: Number(real.itemsCount || 1), price: amt }],
+        subtotal: amt,
+        deliveryFee: 0,
+        total: amt,
+        date: real.createdAt ? new Date(String(real.createdAt)).toLocaleString('en-GB') : new Date().toLocaleString('en-GB'),
+      };
+    }
+    return {
+      id: initialOrderId,
+      title: 'Family Wellness & Syrup Bundle',
+      courier: 'TCS Courier',
+      trackingNumber: 'TCS-902814829',
+      city: 'Lahore',
+      address: 'Gulberg III, Lahore, Pakistan',
+      status: 'Out for delivery',
+      statusNote: '1 stop away · arriving today',
+      items: [
+        { name: 'Family Wellness & Syrup Bundle', qty: 1, price: 2450 },
+      ],
+      subtotal: 2450,
+      deliveryFee: 0,
+      total: 2450,
+      date: '03-Dec-2026, 05:04 PM',
+    };
   });
 
   const [printState, setPrintState] = useState<'idle' | 'printing' | 'printed'>('idle');
@@ -55,6 +109,45 @@ export function TrackOrderSection({
     e.preventDefault();
     const clean = orderQuery.trim().toUpperCase();
     if (!clean) return;
+
+    const real = lookupRealOrder(clean);
+    if (real) {
+      const amt = Number(real.totalAmount || 0);
+      const statusStr = String(real.status || 'pending');
+      const statusLabel =
+        statusStr === 'confirmed'
+          ? 'Packed & Confirmed'
+          : statusStr === 'dispatched'
+            ? 'Out for delivery'
+            : statusStr === 'cancelled'
+              ? 'Cancelled'
+              : 'Order Received';
+      setTrackedOrder({
+        id: String(real.orderId),
+        title: String(real.itemsSummary || 'Karar Matab Herbal Order'),
+        courier: 'TCS Courier',
+        trackingNumber: `TCS-${String(real.orderId).slice(-6)}`,
+        city: String(real.city || 'Pakistan'),
+        address: String(real.address || ''),
+        status: statusLabel,
+        statusNote:
+          statusStr === 'confirmed'
+            ? 'Tamper-sealed parcel packed & ready for courier pickup'
+            : statusStr === 'dispatched'
+              ? 'Courier rider on the way'
+              : statusStr === 'cancelled'
+                ? 'This order was cancelled'
+                : 'Awaiting dispenser confirmation & packing',
+        items: [{ name: String(real.itemsSummary || 'Herbal Remedies'), qty: Number(real.itemsCount || 1), price: amt }],
+        subtotal: amt,
+        deliveryFee: 0,
+        total: amt,
+        date: real.createdAt ? new Date(String(real.createdAt)).toLocaleString('en-GB') : new Date().toLocaleString('en-GB'),
+      });
+      setSearchFeedback(`Live order #${String(real.orderId)} loaded from your store records!`);
+      setTimeout(() => setSearchFeedback(null), 3500);
+      return;
+    }
 
     const formattedId = clean.startsWith('KM-') ? clean : `KM-${clean}`;
     setTrackedOrder((prev) => ({
@@ -68,7 +161,7 @@ export function TrackOrderSection({
         minute: '2-digit',
       }),
     }));
-    setSearchFeedback(`Order #${formattedId} details loaded!`);
+    setSearchFeedback(`Order #${formattedId} preview loaded!`);
     setTimeout(() => setSearchFeedback(null), 3000);
   };
 

@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, FormEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ChevronDown, LogIn, LogOut, Package, Search, ShoppingCart, User as UserIcon, X, Sun, Moon, Mic } from 'lucide-react';
+import { ChevronDown, Heart, LayoutDashboard, LogIn, LogOut, Package, Search, ShoppingCart, User as UserIcon, X, Sun, Moon, Mic } from 'lucide-react';
 import {
   NAV_ITEMS,
   NavCategoryItem,
@@ -43,6 +43,9 @@ interface HeaderProps {
   isLightsOn?: boolean;
   onOpenLampModal?: () => void;
   onOpenVoiceSearch?: () => void;
+  wishlistCount?: number;
+  onOpenWishlist?: () => void;
+  onOpenMyAccount?: () => void;
 }
 
 export function Header({
@@ -69,6 +72,9 @@ export function Header({
   isLightsOn = true,
   onOpenLampModal,
   onOpenVoiceSearch,
+  wishlistCount = 0,
+  onOpenWishlist,
+  onOpenMyAccount,
 }: HeaderProps) {
   const [searchExpanded, setSearchExpanded] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -560,6 +566,21 @@ export function Header({
                       <p className="text-[11px] text-stone-600 truncate">{userEmail}</p>
                     </div>
 
+                    {onOpenMyAccount && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setAccountMenuOpen(false);
+                          onOpenMyAccount();
+                        }}
+                        className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-[#064E2B]/20 bg-[#DCEEE1]/50 hover:bg-[#DCEEE1] text-[#064E2B] text-xs font-bold transition-colors cursor-pointer"
+                      >
+                        <LayoutDashboard className="w-3.5 h-3.5" />
+                        <span>My Account &amp; Orders</span>
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       role="menuitem"
@@ -606,6 +627,27 @@ export function Header({
             >
               <LogIn className="w-3.5 h-3.5" />
               <span>{signingIn ? 'Signing in...' : 'Sign In'}</span>
+            </motion.button>
+          )}
+
+          {onOpenWishlist && (
+            <motion.button
+              type="button"
+              data-cursor="OPEN"
+              onClick={onOpenWishlist}
+              whileHover={{ scale: 1.09, y: -1 }}
+              whileTap={{ scale: 0.92 }}
+              transition={SPRING_BOUNCY}
+              aria-label={`Open wishlist with ${wishlistCount} saved items`}
+              title="Saved Wishlist"
+              className="relative p-2 rounded-lg text-stone-700 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer shrink-0"
+            >
+              <Heart className={`w-5 h-5 ${wishlistCount > 0 ? 'fill-rose-500 text-rose-500' : ''}`} />
+              {wishlistCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[17px] h-[17px] px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                  {wishlistCount}
+                </span>
+              )}
             </motion.button>
           )}
 

@@ -22,6 +22,9 @@ import {
   ImagePlus,
   Loader2,
   Sparkles,
+  TicketPercent,
+  Download,
+  TrendingUp,
 } from 'lucide-react';
 
 import {
@@ -31,6 +34,18 @@ import {
   HealthCategoryId,
 } from '../../data/catalog';
 import { sendOrderAcceptedEmailToCustomer } from '../../lib/email';
+import {
+  CouponType,
+  DEFAULT_COUPONS,
+  InventoryEntry,
+  WooCoupon,
+  exportObjectsToCsv,
+  getProductInventory,
+  loadCoupons,
+  loadInventoryMap,
+  saveCoupons,
+  saveInventoryMap,
+} from '../../lib/woocommerce';
 
 export interface AdminOrderEntry {
   orderId: string;
@@ -82,6 +97,10 @@ interface BackendSectionProps {
   currentGoogleEmail?: string | null;
   onConnectAdminGoogle?: () => void;
   onPublishCloudNow?: () => void;
+  coupons?: WooCoupon[];
+  onUpdateCoupons?: (updated: WooCoupon[]) => void;
+  inventoryMap?: Record<string, InventoryEntry>;
+  onUpdateInventoryMap?: (updated: Record<string, InventoryEntry>) => void;
 }
 
 function deriveReadableNameFromFilename(fileName: string): string {
@@ -209,6 +228,8 @@ export function BackendSection({
   currentGoogleEmail = null,
   onConnectAdminGoogle,
   onPublishCloudNow,
+  onUpdateCoupons,
+  onUpdateInventoryMap,
 }: BackendSectionProps) {
   // Authentication gate state (always starts locked on every visit)
   const [adminToken, setAdminToken] = useState<string | null>(null);
@@ -252,8 +273,25 @@ export function BackendSection({
 
   // Active dashboard tab
   const [activeTab, setActiveTab] = useState<
-    'products' | 'settings' | 'orders' | 'messages' | 'consultations'
+    'products' | 'settings' | 'orders' | 'messages' | 'consultations' | 'woocommerce'
   >('products');
+
+  // WooCommerce Pro local/synced state
+  const [wooCoupons, setWooCoupons] = useState<WooCoupon[]>(() => loadCoupons());
+  const [wooInventory, setWooInventory] = useState<Record<string, InventoryEntry>>(() => loadInventoryMap());
+  const [newCoupon, setNewCoupon] = useState<{
+    code: string;
+    type: CouponType;
+    value: string;
+    minSpend: string;
+    description: string;
+  }>({
+    code: '',
+    type: 'percent',
+    value: '10',
+    minSpend: '0',
+    description: '',
+  });
 
   // Product editing local draft
   const [localProducts, setLocalProducts] = useState<ProductItem[]>(products);
@@ -1008,6 +1046,11 @@ export function BackendSection({
                 icon: Calendar,
                 label: `Hakeem Consults (${consultsList.length})`,
               },
+              {
+                id: 'woocommerce' as const,
+                icon: TicketPercent,
+                label: `WooCommerce (${wooCoupons.length})`,
+              },
             ]
           ).map((tab) => {
             const Icon = tab.icon;
@@ -1628,6 +1671,333 @@ export function BackendSection({
             )}
           </div>
         )}
+
+        {/* TAB 6: WOOCOMMERCE PRO (COUPONS, INVENTORY, ANALYTICS & CSV EXPORT) */}
+        {activeTab === 'woocommerce' && (() => {
+          const totalRevenue = ordersList
+            .filter((o) => o.status !== 'cancelled')
+            .reduce((sum, o) => sum + Number(o.totalAmount || 0), 0);
+          const avgOrderValue = ordersList.length > 0 ? Math.round(totalRevenue / ordersList.length) : 0;
+          const lowStockItems = localProducts.filter((p) => {
+            const inv = getProductInventory(p, wooInventory);
+            return inv.status === 'lowstock' || inv.status === 'outofstock';
+          });
+
+          const persistCoupons = (next: WooCoupon[]) => {
+            setWooCoupons(next);
+            saveCoupons(next);
+            onUpdateCoupons?.(next);
+          };
+
+          const persistInventory = (next: Record<string, InventoryEntry>) => {
+            setWooInventory(next);
+            saveInventoryMap(next);
+            onUpdateInventoryMap?.(next);
+          };
+
+          return (
+            <div className="space-y-6">
+              {/* KPI Strip + CSV Exports */}
+              <div className="bg-white rounded-2xl border border-stone-200 p-5 sm:p-6 shadow-xs space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-lg font-extrabold text-stone-900 flex items-center gap-2">
+                      <TrendingUp className="w-5 h-5 text-[#064E2B]" />
+                      <span>WooCommerce Analytics &amp; Exports</span>
+                    </h2>
+                    <p className="text-xs text-stone-500">
+                      Real-time store KPIs, promo coupons, SKU stock levels &amp; CSV downloads.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        exportObjectsToCsv(
+                          'karar-matab-orders.csv',
+                          ordersList.map((o) => ({
+                            OrderID: o.orderId,
+                            Customer: o.customerName,
+                            Email: o.customerEmail || '',
+                            Phone: o.phone,
+                            City: o.city,
+                            Status: o.status,
+                            TotalPKR: o.totalAmount,
+                            Items: o.itemsSummary,
+                            Date: o.createdAt,
+                          }))
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#064E2B] hover:bg-[#054424] text-white text-xs font-bold cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5 text-[#E5C143]" />
+                      <span>Export Orders CSV</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        exportObjectsToCsv(
+                          'karar-matab-products.csv',
+                          localProducts.map((p) => {
+                            const inv = getProductInventory(p, wooInventory);
+                            return {
+                              SKU: inv.sku,
+                              Name: p.name,
+                              Category: p.category,
+                              PricePKR: p.price,
+                              OriginalPKR: p.originalPrice || '',
+                              StockQty: inv.qty,
+                              Status: inv.label,
+                              Rating: p.rating,
+                            };
+                          })
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#064E2B] bg-[#FAF4DF] hover:bg-[#F5E8C0] text-[#064E2B] text-xs font-bold cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Export Catalog CSV</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                  <div className="p-4 rounded-xl bg-[#FAF4DF] border border-[#E5CE8B]">
+                    <p className="text-[11px] font-bold text-stone-600">Gross Revenue</p>
+                    <p className="text-xl font-black text-[#064E2B] tabular-nums mt-0.5">
+                      Rs. {totalRevenue.toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="p-4 rounded-xl bg-[#DCEEE1]/65 border border-[#C5DFCD]">
+                    <p className="text-[11px] font-bold text-stone-600">Avg. Order Value</p>
+                    <p className="text-xl font-black text-[#064E2B] tabular-nums mt-0.5">
+                      Rs. {avgOrderValue.toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="p-4 rounded-xl bg-amber-50 border border-amber-200">
+                    <p className="text-[11px] font-bold text-amber-800">Low / Out Stock</p>
+                    <p className="text-xl font-black text-amber-900 tabular-nums mt-0.5">
+                      {lowStockItems.length} SKUs
+                    </p>
+                  </div>
+                  <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200">
+                    <p className="text-[11px] font-bold text-emerald-800">Active Coupons</p>
+                    <p className="text-xl font-black text-emerald-900 tabular-nums mt-0.5">
+                      {wooCoupons.filter((c) => c.active).length}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Coupon Manager */}
+              <div className="bg-white rounded-2xl border border-stone-200 p-5 sm:p-6 shadow-xs space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-base font-extrabold text-stone-900 flex items-center gap-2">
+                    <TicketPercent className="w-5 h-5 text-[#064E2B]" />
+                    <span>Promo Coupon Manager</span>
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => persistCoupons(DEFAULT_COUPONS)}
+                    className="text-xs font-bold text-[#064E2B] hover:underline cursor-pointer"
+                  >
+                    Restore Default Coupons
+                  </button>
+                </div>
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const code = newCoupon.code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+                    if (!code) return;
+                    const created: WooCoupon = {
+                      code,
+                      type: newCoupon.type,
+                      value: newCoupon.type === 'freeship' ? 0 : Math.max(1, Number(newCoupon.value) || 10),
+                      minSpend: Math.max(0, Number(newCoupon.minSpend) || 0),
+                      description:
+                        newCoupon.description.trim() ||
+                        (newCoupon.type === 'freeship'
+                          ? 'Free COD delivery'
+                          : newCoupon.type === 'percent'
+                            ? `${newCoupon.value}% off order`
+                            : `Flat Rs. ${newCoupon.value} off`),
+                      active: true,
+                      expiryDate: '2028-12-31',
+                      usageCount: 0,
+                    };
+                    persistCoupons([created, ...wooCoupons.filter((c) => c.code !== code)]);
+                    setNewCoupon({ code: '', type: 'percent', value: '10', minSpend: '0', description: '' });
+                  }}
+                  className="grid grid-cols-1 sm:grid-cols-6 gap-2 p-3.5 rounded-xl bg-stone-50 border border-stone-200"
+                >
+                  <input
+                    required
+                    type="text"
+                    placeholder="CODE (e.g. EID20)"
+                    value={newCoupon.code}
+                    onChange={(e) => setNewCoupon({ ...newCoupon, code: e.target.value.toUpperCase() })}
+                    className="h-9 px-3 rounded-lg border border-stone-300 bg-white text-xs font-mono uppercase"
+                  />
+                  <select
+                    value={newCoupon.type}
+                    onChange={(e) => setNewCoupon({ ...newCoupon, type: e.target.value as CouponType })}
+                    className="h-9 px-2.5 rounded-lg border border-stone-300 bg-white text-xs font-semibold"
+                  >
+                    <option value="percent">% Discount</option>
+                    <option value="fixed">Fixed PKR</option>
+                    <option value="freeship">Free Ship</option>
+                  </select>
+                  <input
+                    type="number"
+                    placeholder="Value"
+                    disabled={newCoupon.type === 'freeship'}
+                    value={newCoupon.value}
+                    onChange={(e) => setNewCoupon({ ...newCoupon, value: e.target.value })}
+                    className="h-9 px-3 rounded-lg border border-stone-300 bg-white text-xs disabled:opacity-50"
+                  />
+                  <input
+                    type="number"
+                    placeholder="Min Spend"
+                    value={newCoupon.minSpend}
+                    onChange={(e) => setNewCoupon({ ...newCoupon, minSpend: e.target.value })}
+                    className="h-9 px-3 rounded-lg border border-stone-300 bg-white text-xs"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Short Description"
+                    value={newCoupon.description}
+                    onChange={(e) => setNewCoupon({ ...newCoupon, description: e.target.value })}
+                    className="h-9 px-3 rounded-lg border border-stone-300 bg-white text-xs"
+                  />
+                  <button
+                    type="submit"
+                    className="h-9 px-3 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white text-xs font-bold cursor-pointer"
+                  >
+                    + Add Coupon
+                  </button>
+                </form>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-stone-50 border-y border-stone-200 text-stone-600 uppercase text-[10px]">
+                      <tr>
+                        <th className="py-2.5 px-3">Code</th>
+                        <th className="py-2.5 px-3">Discount</th>
+                        <th className="py-2.5 px-3">Min Spend</th>
+                        <th className="py-2.5 px-3">Description</th>
+                        <th className="py-2.5 px-3">Status</th>
+                        <th className="py-2.5 px-3 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-stone-100">
+                      {wooCoupons.map((c) => (
+                        <tr key={c.code}>
+                          <td className="py-2.5 px-3 font-mono font-black text-[#064E2B]">{c.code}</td>
+                          <td className="py-2.5 px-3 font-bold">
+                            {c.type === 'percent' ? `${c.value}% OFF` : c.type === 'fixed' ? `Rs. ${c.value}` : 'Free Ship'}
+                          </td>
+                          <td className="py-2.5 px-3 tabular-nums">Rs. {c.minSpend.toLocaleString()}</td>
+                          <td className="py-2.5 px-3 text-stone-600">{c.description}</td>
+                          <td className="py-2.5 px-3">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                persistCoupons(
+                                  wooCoupons.map((item) =>
+                                    item.code === c.code ? { ...item, active: !item.active } : item
+                                  )
+                                )
+                              }
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold cursor-pointer ${
+                                c.active ? 'bg-emerald-100 text-emerald-800' : 'bg-stone-200 text-stone-600'
+                              }`}
+                            >
+                              {c.active ? 'Active' : 'Paused'}
+                            </button>
+                          </td>
+                          <td className="py-2.5 px-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() => persistCoupons(wooCoupons.filter((x) => x.code !== c.code))}
+                              className="p-1 text-stone-400 hover:text-red-600 cursor-pointer"
+                              aria-label={`Delete coupon ${c.code}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* SKU Stock Inventory Manager */}
+              <div className="bg-white rounded-2xl border border-stone-200 p-5 sm:p-6 shadow-xs space-y-4">
+                <h3 className="text-base font-extrabold text-stone-900">
+                  SKU &amp; Live Stock Inventory Manager
+                </h3>
+                <div className="overflow-x-auto max-h-96 overflow-y-auto">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-stone-50 border-y border-stone-200 text-stone-600 uppercase text-[10px] sticky top-0">
+                      <tr>
+                        <th className="py-2.5 px-3">Product</th>
+                        <th className="py-2.5 px-3">SKU</th>
+                        <th className="py-2.5 px-3">Price</th>
+                        <th className="py-2.5 px-3">Stock Qty</th>
+                        <th className="py-2.5 px-3">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-stone-100">
+                      {localProducts.map((p) => {
+                        const inv = getProductInventory(p, wooInventory);
+                        return (
+                          <tr key={p.id}>
+                            <td className="py-2.5 px-3 font-bold text-stone-900">{p.name}</td>
+                            <td className="py-2.5 px-3 font-mono text-stone-500">{inv.sku}</td>
+                            <td className="py-2.5 px-3 font-semibold tabular-nums">
+                              Rs. {p.price.toLocaleString()}
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <input
+                                type="number"
+                                min={0}
+                                max={9999}
+                                value={inv.qty}
+                                onChange={(e) => {
+                                  const qty = Math.max(0, Math.round(Number(e.target.value) || 0));
+                                  persistInventory({
+                                    ...wooInventory,
+                                    [p.id]: { stockQty: qty, lowThreshold: inv.lowThreshold },
+                                  });
+                                }}
+                                className="w-20 h-8 px-2 rounded-lg border border-stone-300 bg-white text-xs font-bold tabular-nums"
+                              />
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  inv.status === 'outofstock'
+                                    ? 'bg-red-100 text-red-700'
+                                    : inv.status === 'lowstock'
+                                      ? 'bg-amber-100 text-amber-800'
+                                      : 'bg-emerald-100 text-emerald-800'
+                                }`}
+                              >
+                                {inv.label}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
 
         {/* MODAL: ADD NEW PRODUCT */}
         <AnimatePresence>
