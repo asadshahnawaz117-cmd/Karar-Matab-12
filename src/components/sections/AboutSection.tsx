@@ -7,6 +7,7 @@ import {
   StaggerItem,
   TiltCard,
 } from '../MotionPrimitives';
+import { KineticBorderCard, ScrambleLabel } from '../AnimorioFX';
 
 interface AboutSectionProps {
   highlightedTargetId?: string | null;
@@ -27,14 +28,15 @@ export function AboutSection({
       }`}
     >
       <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-8">
-        <RevealBlock className="bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden p-6 sm:p-10 space-y-6">
+        <RevealBlock>
+          <KineticBorderCard innerClassName="bg-white rounded-[14px] overflow-hidden p-6 sm:p-10 space-y-6 shadow-sm">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-xl bg-[#064E2B] text-[#E5C143] flex items-center justify-center shadow-md">
               <Leaf className="w-6 h-6" />
             </div>
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-[#064E2B]">
-                Heritage of Unani Healing
+              <span className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#064E2B]">
+                <ScrambleLabel text="Heritage of Unani Healing" />
               </span>
               <KineticHeading
                 text="About Karar Matab · Pure Hikmat"
@@ -97,6 +99,7 @@ export function AboutSection({
               <span>Book Hakeem Consult</span>
             </MagneticButton>
           </div>
+          </KineticBorderCard>
         </RevealBlock>
       </div>
     </section>

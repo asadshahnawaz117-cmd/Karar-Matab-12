@@ -28,6 +28,13 @@ import {
   StaggerItem,
 } from '../MotionPrimitives';
 import { FrostRevealImage } from '../FrostRevealImage';
+import {
+  AnimorioAmbientCanvas,
+  KineticBorderCard,
+  LiquidRippleButton,
+  ScrambleLabel,
+  triggerCartFlyEvent,
+} from '../AnimorioFX';
 
 interface CategoryDetailPageProps {
   selectedCategory: HealthCategoryId;
@@ -376,9 +383,13 @@ export function CategoryDetailPage({
 
       {/* 2. DEDICATED CATEGORY HERO BANNER */}
       <section className="relative overflow-hidden bg-gradient-to-br from-[#064E2B] via-[#095E35] to-[#04361E] text-white py-10 sm:py-14 border-b-4 border-[#E5C143]">
+        <AnimorioAmbientCanvas density={28} />
         {/* Decorative background glow */}
-        <div className="absolute top-0 right-0 w-96 h-96 bg-[#E5C143]/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-80 h-80 bg-emerald-400/10 rounded-full blur-2xl pointer-events-none" />
+        <div className="animorio-aurora-blob absolute top-0 right-0 w-96 h-96 bg-[#E5C143]/14 rounded-full blur-3xl pointer-events-none" />
+        <div
+          style={{ animationDelay: '-5s' }}
+          className="animorio-aurora-blob absolute bottom-0 left-0 w-80 h-80 bg-emerald-400/14 rounded-full blur-2xl pointer-events-none"
+        />
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-8">
@@ -626,14 +637,13 @@ export function CategoryDetailPage({
                           )}
                         </div>
 
-                        <motion.button
-                          type="button"
-                          animate={isAdded ? { scale: [1, 0.9, 1.07, 1] } : { scale: 1 }}
-                          whileHover={{ scale: 1.05 }}
-                          whileTap={{ scale: 0.91 }}
-                          transition={SPRING_BOUNCY}
-                          onClick={() => handleAdd(product)}
-                          className="anim-button-cycle inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-colors shadow-xs"
+                        <LiquidRippleButton
+                          dataCursor="ADD"
+                          onClick={(e) => {
+                            triggerCartFlyEvent(e.currentTarget, product.image);
+                            handleAdd(product);
+                          }}
+                          className="anim-button-cycle px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition-colors shadow-xs"
                         >
                           {isAdded ? (
                             <>
@@ -646,7 +656,7 @@ export function CategoryDetailPage({
                               <span>Add</span>
                             </>
                           )}
-                        </motion.button>
+                        </LiquidRippleButton>
                       </div>
                     </div>
                   </TiltCard>
@@ -745,10 +755,13 @@ export function CategoryDetailPage({
 
       {/* 5. WHATSAPP DIRECT CONSULTATION FOOTER BANNER */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4">
-        <div className="bg-gradient-to-r from-[#064E2B] to-[#126B3E] rounded-3xl p-6 sm:p-8 text-white flex flex-col sm:flex-row items-center justify-between gap-6 shadow-lg border-2 border-[#E5C143]/40">
+        <KineticBorderCard
+          className="rounded-3xl"
+          innerClassName="bg-gradient-to-r from-[#064E2B] to-[#126B3E] rounded-[22px] p-6 sm:p-8 text-white flex flex-col sm:flex-row items-center justify-between gap-6 shadow-lg"
+        >
           <div>
             <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-[10px] font-bold bg-[#E5C143] text-[#16241B] mb-2 uppercase tracking-wide">
-              Certified Hikmat Consultation
+              <ScrambleLabel text="Certified Hikmat Consultation" />
             </div>
             <h3 className="text-xl sm:text-2xl font-bold font-serif text-[#FAF4DF]">
               Need Personal Guidance for {activeCategoryKey}?
@@ -761,6 +774,7 @@ export function CategoryDetailPage({
 
           <motion.button
             type="button"
+            data-cursor="CHAT"
             whileHover={{ scale: 1.04 }}
             whileTap={{ scale: 0.96 }}
             transition={SPRING_BOUNCY}
@@ -770,7 +784,7 @@ export function CategoryDetailPage({
             <MessageCircle className="w-5 h-5" />
             <span>Chat with Hakeem on WhatsApp</span>
           </motion.button>
-        </div>
+        </KineticBorderCard>
       </section>
     </div>
   );

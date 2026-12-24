@@ -12,6 +12,7 @@ import {
   VIEWPORT_ONCE,
 } from '../MotionPrimitives';
 import { FrostRevealImage } from '../FrostRevealImage';
+import { AnimorioAmbientCanvas } from '../AnimorioFX';
 
 interface BulkAndRefillsSectionProps {
   bulkProducts: ProductItem[];
@@ -36,8 +37,9 @@ export function BulkAndRefillsSection({
   const showRefills = viewMode === 'both' || viewMode === 'refill-only';
 
   return (
-    <section className="bg-[#0C3B23] py-7 sm:py-9 text-white overflow-x-clip">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+    <section className="relative bg-[#0C3B23] py-7 sm:py-9 text-white overflow-x-clip">
+      <AnimorioAmbientCanvas density={20} />
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
         <StaggerGrid
           stagger={0.075}
           className="grid grid-cols-2 lg:grid-cols-4 gap-y-4 lg:gap-0 max-w-5xl mx-auto lg:divide-x lg:divide-white/25"
@@ -194,6 +196,7 @@ export function BulkAndRefillsSection({
                         >
                           <button
                             type="button"
+                            data-cursor="VIEW"
                             onClick={() => onSelectProduct(pack)}
                             className="w-full flex flex-col items-center text-center cursor-pointer"
                           >
@@ -283,6 +286,7 @@ export function BulkAndRefillsSection({
                         >
                           <button
                             type="button"
+                            data-cursor="VIEW"
                             onClick={() => onSelectProduct(item)}
                             className="w-full flex flex-col items-center text-center cursor-pointer"
                           >

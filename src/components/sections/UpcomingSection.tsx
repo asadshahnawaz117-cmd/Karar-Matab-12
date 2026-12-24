@@ -2,13 +2,14 @@ import { motion, useReducedMotion } from 'motion/react';
 import { UPCOMING_PRODUCTS, UpcomingProduct } from '../../data/catalog';
 import {
   KineticHeading,
+  KineticHoverText,
   MagneticButton,
-  RevealBlock,
   StaggerGrid,
   StaggerItem,
   TiltCard,
 } from '../MotionPrimitives';
 import { FrostRevealImage } from '../FrostRevealImage';
+import { KineticBorderCard, ScrambleLabel } from '../AnimorioFX';
 
 interface UpcomingSectionProps {
   highlightedTargetId: string | null;
@@ -35,9 +36,9 @@ export function UpcomingSection({
             as="h2"
             className="text-xl sm:text-2xl font-bold text-[#16241B]"
           />
-          <RevealBlock delay={0.12} y={8}>
-            <p className="text-sm font-medium text-[#3A3525] mt-0.5">(Coming Soon)</p>
-          </RevealBlock>
+          <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#064E2B] mt-1">
+            <ScrambleLabel text="(Coming Soon · Small Batch)" />
+          </p>
         </div>
 
         <StaggerGrid stagger={0.08} className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
@@ -49,46 +50,51 @@ export function UpcomingSection({
                 <TiltCard
                   id={targetId}
                   maxTilt={7}
-                  lift={-5}
+                  lift={-6}
                   glareColor="rgba(6, 78, 43, 0.14)"
-                  className={`group bg-[#E5CE8B] rounded-xl p-3.5 border flex items-center gap-4 shadow-xs scroll-mt-44 transition-shadow ${
+                  className={`group rounded-2xl scroll-mt-44 transition-shadow ${
                     isMatched
-                      ? 'border-[#064E2B] ring-4 ring-[#064E2B] shadow-xl scale-[1.02]'
-                      : 'border-[#D8BF76] hover:shadow-lg'
+                      ? 'ring-4 ring-[#064E2B] shadow-xl scale-[1.02]'
+                      : 'hover:shadow-xl'
                   }`}
                 >
-                  <motion.div
-                    animate={prefersReduced ? undefined : { y: [0, -3, 0] }}
-                    transition={
-                      prefersReduced
-                        ? undefined
-                        : { repeat: Infinity, duration: 3.4 + idx * 0.4, ease: 'easeInOut' }
-                    }
-                    className="w-24 h-24 rounded-lg bg-white p-2 flex items-center justify-center shrink-0 overflow-hidden shadow-xs"
-                  >
-                    <FrostRevealImage
-                      src={item.image}
-                      alt={item.name}
-                      variant="card"
-                      delay={0.06 + idx * 0.06}
-                      duration={0.95}
-                      hoverZoom
-                      className="w-full h-full flex items-center justify-center rounded-md"
-                      imgClassName="max-h-full max-w-full object-contain"
-                    />
-                  </motion.div>
-                  <div className="min-w-0 flex-1 space-y-2.5">
-                    <h3 className="text-sm font-bold text-[#16241B] leading-snug">
-                      {item.name}
-                    </h3>
-                    <MagneticButton
+                  <KineticBorderCard innerClassName="bg-[#E5CE8B] p-3.5 flex items-center gap-4">
+                    <motion.div
+                      animate={prefersReduced ? undefined : { y: [0, -3, 0] }}
+                      transition={
+                        prefersReduced
+                          ? undefined
+                          : { repeat: Infinity, duration: 3.4 + idx * 0.4, ease: 'easeInOut' }
+                      }
+                      data-cursor="PREVIEW"
                       onClick={() => onSelectUpcoming(item)}
-                      strength={4}
-                      className="w-full sm:w-auto px-6 py-2 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer shadow-xs"
+                      className="w-24 h-24 rounded-lg bg-white p-2 flex items-center justify-center shrink-0 overflow-hidden shadow-xs cursor-pointer"
                     >
-                      Know More
-                    </MagneticButton>
-                  </div>
+                      <FrostRevealImage
+                        src={item.image}
+                        alt={item.name}
+                        variant="card"
+                        delay={0.06 + idx * 0.06}
+                        duration={0.95}
+                        hoverZoom
+                        className="w-full h-full flex items-center justify-center rounded-md"
+                        imgClassName="max-h-full max-w-full object-contain"
+                      />
+                    </motion.div>
+                    <div className="min-w-0 flex-1 space-y-2.5">
+                      <h3 className="text-sm font-bold text-[#16241B] leading-snug">
+                        {item.name}
+                      </h3>
+                      <MagneticButton
+                        onClick={() => onSelectUpcoming(item)}
+                        strength={4}
+                        dataCursor="PREVIEW"
+                        className="w-full sm:w-auto px-6 py-2 rounded-lg bg-[#064E2B] hover:bg-[#054424] text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer shadow-xs"
+                      >
+                        <KineticHoverText text="Know More" />
+                      </MagneticButton>
+                    </div>
+                  </KineticBorderCard>
                 </TiltCard>
               </StaggerItem>
             );

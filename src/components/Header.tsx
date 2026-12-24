@@ -611,6 +611,8 @@ export function Header({
 
           <motion.button
             type="button"
+            data-cart-target="true"
+            data-cursor="CART"
             onClick={onOpenCart}
             whileHover={{ scale: 1.09, y: -1 }}
             whileTap={{ scale: 0.92 }}
@@ -686,6 +688,7 @@ export function Header({
           <MagneticButton
             onClick={onOpenWhatsApp}
             strength={4}
+            dataCursor="CHAT"
             className="hidden sm:inline-flex items-center px-3 sm:px-4 py-2 sm:py-2.5 rounded-lg border text-xs sm:text-sm font-semibold shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             Order on WhatsApp

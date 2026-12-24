@@ -16,6 +16,7 @@ import {
   SPRING_BOUNCY,
 } from '../MotionPrimitives';
 import { FrostRevealImage } from '../FrostRevealImage';
+import { AnimorioAmbientCanvas, ScrambleLabel } from '../AnimorioFX';
 
 interface HeroSectionProps {
   heroIndex: number;
@@ -102,12 +103,15 @@ export function HeroSection({
       aria-label="Featured herbal promotion"
       className="relative bg-gradient-to-r from-[#03361B] via-[#064E2B] to-[#075331] text-white overflow-hidden scroll-mt-40"
     >
+      {/* Animorio interactive floating golden pollen canvas */}
+      <AnimorioAmbientCanvas density={34} className="z-[1]" />
+
       {/* Floating herbal leaves & sprigs in background with gentle scroll parallax */}
       {!prefersReduced && (
         <motion.div
           aria-hidden="true"
           style={{ y: leafParallaxY }}
-          className="pointer-events-none absolute inset-0 overflow-hidden"
+          className="pointer-events-none absolute inset-0 overflow-hidden z-[1]"
         >
           {floatingLeaves.map((leaf, idx) => (
             <div
@@ -126,14 +130,19 @@ export function HeroSection({
         </motion.div>
       )}
 
-      {/* Ambient botanical radial depth glow */}
+      {/* Ambient botanical aurora drift glow orbs */}
       {!prefersReduced && (
-        <motion.div
-          aria-hidden="true"
-          animate={{ scale: [1, 1.1, 1], opacity: [0.35, 0.58, 0.35] }}
-          transition={{ repeat: Infinity, duration: 7, ease: 'easeInOut' }}
-          className="pointer-events-none absolute -right-12 top-1/2 -translate-y-1/2 w-[460px] h-[460px] rounded-full bg-[radial-gradient(circle,rgba(229,193,67,0.24)_0%,transparent_70%)] blur-2xl"
-        />
+        <>
+          <div
+            aria-hidden="true"
+            className="animorio-aurora-blob pointer-events-none absolute -right-16 top-1/2 -translate-y-1/2 w-[500px] h-[500px] rounded-full bg-[radial-gradient(circle,rgba(229,193,67,0.28)_0%,transparent_70%)] blur-2xl"
+          />
+          <div
+            aria-hidden="true"
+            style={{ animationDelay: '-4s' }}
+            className="animorio-aurora-blob pointer-events-none absolute -left-24 -top-20 w-[380px] h-[380px] rounded-full bg-[radial-gradient(circle,rgba(16,185,129,0.24)_0%,transparent_70%)] blur-3xl"
+          />
+        </>
       )}
 
       <div className="max-w-7xl mx-auto px-10 sm:px-14 lg:px-16 pt-6 pb-4 sm:pt-8 sm:pb-5 relative">
@@ -184,8 +193,8 @@ export function HeroSection({
                 transition={{ duration: 0.48, delay: 0.05, ease: EASE_PRO }}
                 className="flex items-center justify-center lg:justify-start gap-2.5 select-none"
               >
-                <span className="font-serif italic font-normal text-3xl sm:text-4xl lg:text-[40px] text-[#F5CE3A] tracking-wide drop-shadow-[0_2px_10px_rgba(245,206,58,0.4)]">
-                  {currentHero.signature || 'Herbs'}
+                <span className="animorio-gold-shimmer font-serif italic font-normal text-3xl sm:text-4xl lg:text-[40px] tracking-wide drop-shadow-[0_2px_10px_rgba(245,206,58,0.4)]">
+                  <ScrambleLabel text={currentHero.signature || 'Herbs'} triggerOnView={false} />
                 </span>
                 <motion.span
                   initial={{ scaleX: 0 }}
@@ -254,7 +263,12 @@ export function HeroSection({
                   initial={{ opacity: 0, scale: 0.65, rotate: -14 }}
                   animate={{ opacity: 1, scale: 1, rotate: 0 }}
                   transition={{ ...SPRING_BOUNCY, delay: 0.22 }}
+                  className="relative group"
                 >
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -inset-2 rounded-full border border-dashed border-[#E5C143]/55 animate-spin-slow"
+                  />
                   <SunburstBadge
                     top={currentHero.badgeTop}
                     value={currentHero.badgeValue}
@@ -267,6 +281,7 @@ export function HeroSection({
               <div className="flex flex-wrap items-center justify-center lg:justify-start gap-3.5 pt-1">
                 <motion.button
                   type="button"
+                  data-cursor="SHOP"
                   onClick={onShopDeals}
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -285,6 +300,7 @@ export function HeroSection({
 
                 <motion.button
                   type="button"
+                  data-cursor="BOOK"
                   onClick={onBookRemedy}
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}

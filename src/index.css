@@ -236,6 +236,128 @@ a:hover .animorio-roll-clone {
   transition: transform 0.78s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
 }
 
+/* Animorio-inspired Rotating Conic Beam Border */
+@keyframes animorio-beam-spin {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.animorio-beam-wrapper {
+  overflow: hidden;
+  background: rgba(229, 193, 67, 0.22);
+}
+
+.animorio-beam-rotor {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 220%;
+  aspect-ratio: 1;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    rgba(229, 193, 67, 0.08) 55deg,
+    #F5CE3A 110deg,
+    #10B981 155deg,
+    transparent 210deg,
+    transparent 360deg
+  );
+  transform: translate(-50%, -50%) rotate(0deg);
+  opacity: 0.48;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform;
+}
+
+.animorio-beam-wrapper.is-active .animorio-beam-rotor {
+  animation: animorio-beam-spin 7.5s linear infinite;
+}
+
+.animorio-beam-wrapper:hover .animorio-beam-rotor {
+  opacity: 1;
+  animation-duration: 3.4s;
+}
+
+/* Animorio-inspired Liquid Click Ripple */
+@keyframes animorio-ripple-expand {
+  0% {
+    transform: scale(0);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+.animorio-ripple-ring {
+  animation: animorio-ripple-expand 0.62s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Animorio-inspired Gold Shimmer Gradient Text */
+@keyframes animorio-text-shimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.animorio-gold-shimmer {
+  background: linear-gradient(
+    110deg,
+    #E5C143 0%,
+    #FFF4B8 28%,
+    #E5C143 52%,
+    #D8B135 76%,
+    #FFF4B8 100%
+  );
+  background-size: 240% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: animorio-text-shimmer 4.8s ease-in-out infinite;
+}
+
+/* Animorio-inspired Rotating Orbit Ring for circular badges/categories */
+.animorio-orbit-ring {
+  border: 1.5px dashed rgba(229, 193, 67, 0.65);
+  transition: opacity 0.28s ease, transform 0.35s ease;
+}
+
+.group:hover .animorio-orbit-ring {
+  opacity: 1;
+  animation: spin-slow 9s linear infinite;
+}
+
+/* Animorio-inspired Aura Glow on Hero Aurora */
+@keyframes animorio-aurora-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  33% {
+    transform: translate3d(28px, -18px, 0) scale(1.1);
+  }
+  66% {
+    transform: translate3d(-22px, 14px, 0) scale(0.95);
+  }
+}
+
+.animorio-aurora-blob {
+  animation: animorio-aurora-drift 11s ease-in-out infinite;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .anim-sheen-btn:hover::after,
   .anim-ribbon-shimmer,
@@ -243,6 +365,10 @@ a:hover .animorio-roll-clone {
   .anim-herb-float-slow,
   .anim-hero-cta-pulse,
   .anim-whatsapp-pulse,
+  .animorio-beam-wrapper.is-active .animorio-beam-rotor,
+  .animorio-gold-shimmer,
+  .animorio-aurora-blob,
+  .group:hover .animorio-orbit-ring,
   .group:hover .animorio-shine-layer,
   .animorio-card-host:hover .animorio-shine-layer {
     animation: none !important;
@@ -256,6 +382,10 @@ a:hover .animorio-roll-clone {
   }
   .animorio-roll-clone {
     display: none !important;
+  }
+  .animorio-gold-shimmer {
+    color: #F5CE3A !important;
+    background: none !important;
   }
 }
 

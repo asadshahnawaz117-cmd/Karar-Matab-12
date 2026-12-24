@@ -7,6 +7,7 @@ import {
 import {
   EASE_PRO,
   KineticHeading,
+  KineticHoverText,
   SPRING_BOUNCY,
   StaggerGrid,
   StaggerItem,
@@ -46,13 +47,14 @@ export function HealthCategoriesSection({
           {!isStandalone && onOpenSeparatePage && (
             <motion.button
               type="button"
+              data-cursor="OPEN"
               whileHover={{ x: 4 }}
               whileTap={{ scale: 0.96 }}
               transition={SPRING_BOUNCY}
               onClick={onOpenSeparatePage}
               className="anim-button-cycle inline-flex items-center px-3 py-1 rounded-full border text-xs font-bold absolute right-0 cursor-pointer shadow-xs"
             >
-              Open Page &rarr;
+              <KineticHoverText text="Open Page" /> &rarr;
             </motion.button>
           )}
         </div>
@@ -75,10 +77,16 @@ export function HealthCategoriesSection({
                 >
                   <button
                     type="button"
+                    data-cursor="OPEN"
                     onClick={() => onSelectCategory(cat.id)}
                     className="w-full group flex flex-col items-center gap-2.5 focus:outline-none cursor-pointer scroll-mt-44 rounded-2xl p-2"
                   >
                     <div className="relative">
+                      {/* Animorio hover-triggered spinning dashed orbit ring */}
+                      <span
+                        aria-hidden="true"
+                        className="animorio-orbit-ring pointer-events-none absolute -inset-2 rounded-full opacity-0 z-0"
+                      />
                       {isSelected && (
                         <motion.span
                           layoutId="active-category-ring"
@@ -115,7 +123,7 @@ export function HealthCategoriesSection({
                           : 'text-[#16241B] group-hover:text-[#064E2B]'
                       }`}
                     >
-                      {cat.label}
+                      <KineticHoverText text={cat.label} />
                     </span>
                   </button>
                 </TiltCard>

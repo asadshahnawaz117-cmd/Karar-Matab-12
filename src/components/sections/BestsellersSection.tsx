@@ -10,6 +10,7 @@ import {
   TiltCard,
 } from '../MotionPrimitives';
 import { FrostRevealImage } from '../FrostRevealImage';
+import { LiquidRippleButton, triggerCartFlyEvent } from '../AnimorioFX';
 
 interface BestsellersSectionProps {
   products: ProductItem[];
@@ -159,6 +160,7 @@ export function BestsellersSection({
                       <div>
                         <button
                           type="button"
+                          data-cursor="VIEW"
                           onClick={() => onSelectProduct(product)}
                           className="relative w-full h-28 flex items-center justify-center rounded-lg bg-[#F6F6F6] overflow-hidden mb-2.5 cursor-pointer"
                         >
@@ -212,14 +214,13 @@ export function BestsellersSection({
                         </div>
                       </div>
 
-                      <motion.button
-                        type="button"
-                        animate={isAdded ? { scale: [1, 0.9, 1.07, 1] } : { scale: 1 }}
-                        whileHover={{ scale: 1.03 }}
-                        whileTap={{ scale: 0.91 }}
-                        transition={SPRING_BOUNCY}
-                        onClick={() => handleAdd(product)}
-                        className={`anim-sheen-btn w-full py-2 rounded-lg text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer inline-flex items-center justify-center gap-1.5 ${
+                      <LiquidRippleButton
+                        dataCursor="ADD"
+                        onClick={(e) => {
+                          triggerCartFlyEvent(e.currentTarget, product.image);
+                          handleAdd(product);
+                        }}
+                        className={`anim-sheen-btn w-full py-2 rounded-lg text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer ${
                           isAdded
                             ? 'bg-[#16A34A]'
                             : 'bg-[#064E2B] hover:bg-[#054424]'
@@ -250,7 +251,7 @@ export function BestsellersSection({
                             </motion.span>
                           )}
                         </AnimatePresence>
-                      </motion.button>
+                      </LiquidRippleButton>
                     </TiltCard>
                   </motion.div>
                 );

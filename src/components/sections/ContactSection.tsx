@@ -8,6 +8,7 @@ import {
   User,
 } from 'lucide-react';
 import { AnimatedCheckmark, EASE_PRO, MagneticButton, RevealBlock } from '../MotionPrimitives';
+import { KineticBorderCard } from '../AnimorioFX';
 
 interface ContactSectionProps {
   highlightedTargetId?: string | null;
@@ -79,7 +80,8 @@ export function ContactSection({
       }`}
     >
       <div className="max-w-lg mx-auto px-4 sm:px-6">
-        <RevealBlock className="bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
+        <RevealBlock>
+          <KineticBorderCard innerClassName="bg-white rounded-[14px] overflow-hidden shadow-sm">
           <div className="px-6 py-4 bg-[#064E2B] text-white flex items-center gap-2.5">
             <Mail className="w-5 h-5 text-[#E5C143]" />
             <h1 className="text-lg font-bold tracking-tight">Contact Us</h1>
@@ -228,6 +230,7 @@ export function ContactSection({
               </motion.form>
             )}
           </AnimatePresence>
+          </KineticBorderCard>
         </RevealBlock>
       </div>
     </section>

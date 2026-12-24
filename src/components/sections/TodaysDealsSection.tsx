@@ -10,6 +10,7 @@ import {
   VIEWPORT_ONCE,
 } from '../MotionPrimitives';
 import { FrostRevealImage } from '../FrostRevealImage';
+import { KineticBorderCard, triggerCartFlyEvent } from '../AnimorioFX';
 
 interface TodaysDealsSectionProps {
   bundleProducts: ProductItem[];
@@ -81,15 +82,12 @@ export function TodaysDealsSection({
           }`}
         >
           {showBundles && (
-            <RevealBlock
-              x={-28}
-              y={14}
-              delay={0.04}
-              className="bg-white rounded-2xl border border-stone-200/80 shadow-sm p-4 sm:p-5"
-            >
+            <RevealBlock x={-28} y={14} delay={0.04}>
+              <KineticBorderCard innerClassName="bg-white p-4 sm:p-5 shadow-sm">
               <div className="flex items-center justify-between gap-3 mb-4">
                 <button
                   type="button"
+                  data-cursor="OPEN"
                   onClick={onOpenBundlePage}
                   className="text-lg sm:text-xl font-bold text-[#16241B] hover:text-[#064E2B] text-left transition-colors cursor-pointer"
                 >
@@ -98,6 +96,7 @@ export function TodaysDealsSection({
                 <MagneticButton
                   onClick={onGoToBaskets}
                   strength={4}
+                  dataCursor="BUILD"
                   className="px-3.5 py-1 rounded-full bg-[#F6CA3D] hover:bg-[#E5C143] text-[#16241B] text-xs font-bold whitespace-nowrap inline-flex items-center gap-1 transition-colors cursor-pointer shadow-xs"
                 >
                   <span>Pick Any 3 from Rs. 1,499</span>
@@ -127,6 +126,7 @@ export function TodaysDealsSection({
                       >
                         <button
                           type="button"
+                          data-cursor="VIEW"
                           onClick={() => onSelectProduct(bundle)}
                           className="w-full aspect-[16/10] rounded-xl bg-[#F5F5F5] overflow-hidden flex items-center justify-center hover:ring-1 hover:ring-[#064E2B]/40 transition-all cursor-pointer relative"
                         >
@@ -151,9 +151,13 @@ export function TodaysDealsSection({
                         </div>
                         <motion.button
                           type="button"
+                          data-cursor="ADD"
                           whileHover={{ x: 2 }}
                           whileTap={{ scale: 0.94 }}
-                          onClick={() => onAddToCart(bundle, 1)}
+                          onClick={(e) => {
+                            triggerCartFlyEvent(e.currentTarget, bundle.image);
+                            onAddToCart(bundle, 1);
+                          }}
                           className="mt-0.5 text-sm sm:text-base font-extrabold text-[#16241B] hover:text-[#064E2B] tabular-nums cursor-pointer"
                           title="Click to add bundle to cart"
                         >
@@ -164,19 +168,17 @@ export function TodaysDealsSection({
                   );
                 })}
               </div>
+              </KineticBorderCard>
             </RevealBlock>
           )}
 
           {showSupers && (
-            <RevealBlock
-              x={28}
-              y={14}
-              delay={0.08}
-              className="bg-white rounded-2xl border border-stone-200/80 shadow-sm p-4 sm:p-5"
-            >
+            <RevealBlock x={28} y={14} delay={0.08}>
+              <KineticBorderCard innerClassName="bg-white p-4 sm:p-5 shadow-sm">
               <div className="flex items-center justify-between gap-3 mb-4">
                 <button
                   type="button"
+                  data-cursor="OPEN"
                   onClick={onOpenSuperPage}
                   className="text-lg sm:text-xl font-bold text-[#16241B] hover:text-[#064E2B] text-left transition-colors cursor-pointer"
                 >
@@ -185,6 +187,7 @@ export function TodaysDealsSection({
                 <MagneticButton
                   onClick={onGoToBestsellers}
                   strength={4}
+                  dataCursor="DEALS"
                   className="px-3.5 py-1 rounded-full bg-[#E02424] hover:bg-[#C81E1E] text-white text-xs font-bold whitespace-nowrap inline-flex items-center gap-1 transition-colors cursor-pointer shadow-xs"
                 >
                   <span>Up to 50% off</span>
@@ -214,6 +217,7 @@ export function TodaysDealsSection({
                       >
                         <button
                           type="button"
+                          data-cursor="VIEW"
                           onClick={() => onSelectProduct(deal)}
                           className="w-full aspect-[16/10] rounded-xl bg-[#F5F5F5] overflow-hidden flex items-center justify-center hover:ring-1 hover:ring-[#064E2B]/40 transition-all cursor-pointer"
                         >
@@ -230,9 +234,13 @@ export function TodaysDealsSection({
                         </button>
                         <motion.button
                           type="button"
+                          data-cursor="ADD"
                           whileHover={{ x: 2 }}
                           whileTap={{ scale: 0.94 }}
-                          onClick={() => onAddToCart(deal, 1)}
+                          onClick={(e) => {
+                            triggerCartFlyEvent(e.currentTarget, deal.image);
+                            onAddToCart(deal, 1);
+                          }}
                           className="mt-2.5 flex flex-wrap items-baseline gap-1.5 cursor-pointer"
                           title="Click to add SuperDeal to cart"
                         >
@@ -250,6 +258,7 @@ export function TodaysDealsSection({
                   );
                 })}
               </div>
+              </KineticBorderCard>
             </RevealBlock>
           )}
         </div>

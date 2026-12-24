@@ -299,6 +299,7 @@ interface MagneticButtonProps {
   ariaLabel?: string;
   title?: string;
   strength?: number;
+  dataCursor?: string;
 }
 
 export function MagneticButton({
@@ -310,6 +311,7 @@ export function MagneticButton({
   ariaLabel,
   title,
   strength = 6,
+  dataCursor,
 }: MagneticButtonProps) {
   const prefersReduced = useReducedMotion();
   const ref = useRef<HTMLButtonElement>(null);
@@ -339,6 +341,7 @@ export function MagneticButton({
       disabled={disabled}
       aria-label={ariaLabel}
       title={title}
+      data-cursor={dataCursor}
       onClick={onClick}
       onMouseMove={handleMove}
       onMouseLeave={handleLeave}

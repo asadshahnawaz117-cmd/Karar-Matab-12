@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { BookOpen, ArrowRight, Leaf } from 'lucide-react';
 import { BLOG_ARTICLES } from '../../data/catalog';
 import { EASE_PRO, KineticHeading, MagneticButton, RevealBlock, TiltCard } from '../MotionPrimitives';
+import { AnimorioAmbientCanvas, KineticBorderCard, ScrambleLabel } from '../AnimorioFX';
 
 interface BlogSectionProps {
   highlightedTargetId?: string | null;
@@ -31,11 +32,15 @@ export function BlogSection({
       }`}
     >
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        <RevealBlock className="bg-[#064E2B] text-white rounded-2xl p-6 sm:p-8 mb-7 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-md">
-          <div className="space-y-2 max-w-2xl">
+        <RevealBlock className="mb-7">
+          <KineticBorderCard
+            innerClassName="relative overflow-hidden bg-[#064E2B] text-white p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-5 shadow-md"
+          >
+          <AnimorioAmbientCanvas density={20} />
+          <div className="relative z-10 space-y-2 max-w-2xl">
             <div className="inline-flex items-center gap-2 text-[#E5C143] text-xs font-bold uppercase tracking-wide">
               <BookOpen className="w-4 h-4" />
-              <span>Unani Wellness Library</span>
+              <ScrambleLabel text="Unani Wellness Library" />
             </div>
             <KineticHeading
               text="Karar Matab Hikmat Journal"
@@ -46,10 +51,11 @@ export function BlogSection({
               Practical guides on Tibb-e-Unani remedies, seasonal botanical habits, Arq distillates, and classical Majoon preparations.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="relative z-10 flex flex-wrap items-center gap-2.5 shrink-0">
             <MagneticButton
               onClick={onBookConsult}
               strength={4}
+              dataCursor="BOOK"
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-[#E5C143] hover:bg-[#D8B135] text-[#112A1B] text-xs font-bold transition-colors cursor-pointer"
             >
               <Leaf className="w-3.5 h-3.5" />
@@ -58,12 +64,14 @@ export function BlogSection({
             <MagneticButton
               onClick={onBrowseRemedies}
               strength={4}
+              dataCursor="SHOP"
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/25 text-xs font-bold transition-colors cursor-pointer"
             >
               <span>Shop Remedies</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </MagneticButton>
           </div>
+          </KineticBorderCard>
         </RevealBlock>
 
         {/* Topic Filter Controls */}

@@ -8,6 +8,7 @@ import {
 } from 'motion/react';
 import { ChevronLeft, ChevronRight, Quote, Star } from 'lucide-react';
 import { EASE_PRO, KineticHeading, SPRING_BOUNCY, TiltCard } from '../MotionPrimitives';
+import { KineticBorderCard, ScrambleLabel } from '../AnimorioFX';
 
 interface TestimonialEntry {
   id: string;
@@ -101,8 +102,8 @@ export function TestimonialsSection() {
     >
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="text-center mb-7">
-          <p className="text-xs font-bold uppercase tracking-wider text-[#064E2B]">
-            Verified Hikmat Experiences
+          <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#064E2B]">
+            <ScrambleLabel text="Verified Hikmat Experiences" />
           </p>
           <KineticHeading
             text="What Our Customers Say"
@@ -115,8 +116,9 @@ export function TestimonialsSection() {
           maxTilt={4}
           lift={-4}
           glareColor="rgba(6, 78, 43, 0.09)"
-          className="relative bg-white rounded-2xl border border-stone-200/90 shadow-md p-6 sm:p-8 min-h-[220px] flex flex-col justify-between"
+          className="relative rounded-2xl shadow-lg"
         >
+          <KineticBorderCard innerClassName="relative overflow-hidden bg-white p-6 sm:p-8 min-h-[220px] flex flex-col justify-between">
           <div className="flex items-center justify-between gap-4 mb-4">
             <div className="flex items-center gap-1 text-amber-400" aria-label="5 out of 5 stars">
               {[...Array(5)].map((_, idx) => (
@@ -183,6 +185,7 @@ export function TestimonialsSection() {
             <div className="flex items-center gap-2">
               <motion.button
                 type="button"
+                data-cursor="PREV"
                 whileHover={{ scale: 1.08 }}
                 whileTap={{ scale: 0.92 }}
                 transition={SPRING_BOUNCY}
@@ -194,6 +197,7 @@ export function TestimonialsSection() {
               </motion.button>
               <motion.button
                 type="button"
+                data-cursor="NEXT"
                 whileHover={{ scale: 1.08 }}
                 whileTap={{ scale: 0.92 }}
                 transition={SPRING_BOUNCY}
@@ -205,6 +209,23 @@ export function TestimonialsSection() {
               </motion.button>
             </div>
           </div>
+
+          {/* Animorio auto-advance progress hairline */}
+          {!prefersReduced && (
+            <div
+              aria-hidden="true"
+              className="absolute bottom-0 left-0 right-0 h-[3px] bg-stone-100 overflow-hidden"
+            >
+              <motion.div
+                key={`${active.id}-${isPaused ? 'p' : 'r'}`}
+                initial={{ scaleX: 0 }}
+                animate={{ scaleX: isPaused ? 0 : 1 }}
+                transition={{ duration: isPaused ? 0.2 : 4.6, ease: 'linear' }}
+                className="h-full w-full bg-gradient-to-r from-[#064E2B] via-[#E5C143] to-[#064E2B] origin-left"
+              />
+            </div>
+          )}
+          </KineticBorderCard>
         </TiltCard>
       </div>
     </section>

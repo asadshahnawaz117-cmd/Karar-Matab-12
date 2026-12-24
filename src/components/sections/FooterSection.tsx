@@ -2,7 +2,8 @@ import { AnimatePresence, motion } from 'motion/react';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { HEALTH_CATEGORIES, HealthCategoryId } from '../../data/catalog';
 import { KararLeafMark } from '../Icons';
-import { EASE_PRO, StaggerGrid, StaggerItem } from '../MotionPrimitives';
+import { EASE_PRO, KineticHoverText, StaggerGrid, StaggerItem } from '../MotionPrimitives';
+import { AnimorioAmbientCanvas } from '../AnimorioFX';
 
 interface FooterSectionProps {
   highlightedTargetId: string | null;
@@ -39,11 +40,12 @@ export function FooterSection({
   return (
     <footer
       id="footer-section"
-      className={`bg-[#064E2B] text-white py-9 scroll-mt-40 transition-all ${
+      className={`relative bg-[#064E2B] text-white py-9 scroll-mt-40 overflow-hidden transition-all ${
         highlightedTargetId === 'footer-section' ? 'ring-4 ring-[#E5C143] ring-inset' : ''
       }`}
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <AnimorioAmbientCanvas density={16} />
+      <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <StaggerGrid className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 items-start">
           <StaggerItem className="lg:col-span-3 flex items-center gap-2.5">
             <KararLeafMark className="w-12 h-12 shrink-0" darkBg />
@@ -75,7 +77,7 @@ export function FooterSection({
                     onClick={item.action}
                     className="hover:text-[#E5C143] transition-colors cursor-pointer"
                   >
-                    {item.label}
+                    <KineticHoverText text={item.label} />
                   </motion.button>
                 </li>
               ))}
@@ -94,7 +96,7 @@ export function FooterSection({
                     onClick={() => onSelectCategory(cat.id)}
                     className="hover:text-[#E5C143] transition-colors cursor-pointer text-left"
                   >
-                    {cat.label}
+                    <KineticHoverText text={cat.label} />
                   </motion.button>
                 </li>
               ))}

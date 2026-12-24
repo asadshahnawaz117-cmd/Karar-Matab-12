@@ -4,6 +4,13 @@ import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/aut
 import { CheckCircle2, X, ArrowLeft } from 'lucide-react';
 import { EASE_PRO, ScrollDepthStage, SPRING_BOUNCY } from './components/MotionPrimitives';
 import { AnimorioScrollStrip } from './components/AnimorioScrollStrip';
+import { AnimorioShowcaseRail } from './components/AnimorioShowcaseRail';
+import {
+  AnimorioCursor,
+  AnimorioVelocityMarquee,
+  CartFlyOverlay,
+  ScrollOrbitButton,
+} from './components/AnimorioFX';
 import {
   CATALOG_PRODUCTS,
   DEFAULT_STORE_SETTINGS,
@@ -1240,6 +1247,8 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion="user">
+      <AnimorioCursor />
+      <CartFlyOverlay />
       <AnimatePresence>
         {showHologramIntro && (
           <PageLeafLoader onComplete={() => setShowHologramIntro(false)} />
@@ -1687,6 +1696,8 @@ export default function App() {
               onBookRemedy={() => navigateToSectionPage('hakeem-consult')}
             />
 
+            <AnimorioVelocityMarquee />
+
             <HealthCategoriesSection
               selectedCategory={selectedCategory}
               highlightedTargetId={highlightedTargetId}
@@ -1742,6 +1753,13 @@ export default function App() {
                 }}
               />
             </ScrollDepthStage>
+
+            <AnimorioShowcaseRail
+              products={products}
+              onSelectProduct={(p) => setActiveProduct(p)}
+              onAddToCart={addProductToCart}
+              onViewAll={() => navigateToSectionPage('bestsellers')}
+            />
 
             <ScrollDepthStage>
               <UpcomingSection
@@ -2260,6 +2278,8 @@ export default function App() {
       <FloatingWhatsAppButton
         onClick={() => setWhatsappOpen(true)}
       />
+
+      <ScrollOrbitButton />
 
       <FloatingAIAssistant
         onOpenVoiceSearch={openVoiceAssistant}
