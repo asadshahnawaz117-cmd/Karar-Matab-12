@@ -1,0 +1,8 @@
+{
+  "name": "Karar Matab — Pure Hikmat & Herbal Formulations",
+  "description": "Traditional Unani herbal formulations, custom herbal baskets, bulk saver packs, and holistic remedy sessions by Karar Matab.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

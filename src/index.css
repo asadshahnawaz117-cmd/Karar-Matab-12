@@ -1,0 +1,373 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-serif: 'Playfair Display', Georgia, serif;
+  --color-forest-900: #054424;
+  --color-forest-800: #064E2B;
+  --color-forest-700: #0A6338;
+  --color-gold-400: #E5C143;
+  --color-gold-500: #D8B135;
+  --color-cream-50: #FAF4DF;
+  --color-cream-100: #FBF2D8;
+  --color-sage-100: #DCEEE1;
+  --color-sage-200: #C5DFCD;
+  --color-sand-200: #EFE1B4;
+  --color-sand-300: #E5CE8B;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    color: #16241B;
+    background-color: #FFFFFF;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@keyframes sheen-sweep {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(260%) skewX(-18deg);
+  }
+}
+
+@keyframes ribbon-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes herb-float {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  33% {
+    transform: translate3d(8px, -16px, 0) rotate(5deg);
+  }
+  66% {
+    transform: translate3d(-7px, -9px, 0) rotate(-4deg);
+  }
+}
+
+@keyframes herb-float-reverse {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(-10px, -18px, 0) rotate(-7deg);
+  }
+}
+
+@keyframes hero-cta-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(229, 193, 67, 0.55), 0 8px 22px rgba(5, 70, 38, 0.42);
+  }
+  50% {
+    box-shadow: 0 0 0 9px rgba(229, 193, 67, 0), 0 10px 28px rgba(229, 193, 67, 0.45);
+  }
+}
+
+@keyframes whatsapp-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.58;
+  }
+  70% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+.anim-herb-float {
+  animation: herb-float 7.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.anim-herb-float-slow {
+  animation: herb-float-reverse 9.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.anim-hero-cta-pulse {
+  animation: hero-cta-pulse 2.4s ease-in-out infinite;
+}
+
+.anim-whatsapp-pulse {
+  animation: whatsapp-pulse 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.nav-underline-hover {
+  position: relative;
+}
+
+.nav-underline-hover::after {
+  content: '';
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 9999px;
+  background-color: #E5C143;
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  pointer-events: none;
+}
+
+.nav-underline-hover:hover::after,
+.nav-underline-hover:focus-visible::after {
+  transform: scaleX(1);
+}
+
+.anim-sheen-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.anim-sheen-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.28) 50%,
+    transparent 100%
+  );
+  transform: translateX(-140%) skewX(-18deg);
+  pointer-events: none;
+}
+
+.anim-sheen-btn:hover::after {
+  animation: sheen-sweep 0.72s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.anim-ribbon-shimmer {
+  animation: ribbon-shimmer 4.8s ease-in-out infinite;
+}
+
+.perspective-card {
+  perspective: 1100px;
+}
+
+/* Animorio-inspired Rolling Kinetic Hover Text */
+.animorio-roll-text {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  line-height: 1.25;
+}
+
+.animorio-roll-inner {
+  display: inline-grid;
+  transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animorio-roll-primary,
+.animorio-roll-clone {
+  grid-area: 1 / 1;
+  display: inline-block;
+  transition: transform 0.34s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.28s ease;
+}
+
+.animorio-roll-clone {
+  transform: translateY(115%);
+  opacity: 0;
+}
+
+.group:hover .animorio-roll-primary,
+button:hover .animorio-roll-primary,
+a:hover .animorio-roll-primary {
+  transform: translateY(-115%);
+  opacity: 0;
+}
+
+.group:hover .animorio-roll-clone,
+button:hover .animorio-roll-clone,
+a:hover .animorio-roll-clone {
+  transform: translateY(0%);
+  opacity: 1;
+}
+
+/* Animorio-inspired subtle diagonal sheen on TiltCards */
+.animorio-shine-clip {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 25;
+}
+
+.animorio-shine-layer {
+  position: absolute;
+  inset: -40% auto -40% -90%;
+  width: 55%;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.24) 50%,
+    transparent 80%
+  );
+  transform: skewX(-18deg) translateX(0);
+  opacity: 0;
+}
+
+.group:hover .animorio-shine-layer,
+.animorio-card-host:hover .animorio-shine-layer {
+  opacity: 1;
+  transform: skewX(-18deg) translateX(460%);
+  transition: transform 0.78s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-sheen-btn:hover::after,
+  .anim-ribbon-shimmer,
+  .anim-herb-float,
+  .anim-herb-float-slow,
+  .anim-hero-cta-pulse,
+  .anim-whatsapp-pulse,
+  .group:hover .animorio-shine-layer,
+  .animorio-card-host:hover .animorio-shine-layer {
+    animation: none !important;
+    transition: none !important;
+  }
+  .group:hover .animorio-roll-primary,
+  button:hover .animorio-roll-primary,
+  a:hover .animorio-roll-primary {
+    transform: none !important;
+    opacity: 1 !important;
+  }
+  .animorio-roll-clone {
+    display: none !important;
+  }
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .printable-thermal-receipt,
+  .printable-thermal-receipt * {
+    visibility: visible;
+  }
+  .printable-thermal-receipt {
+    position: absolute;
+    left: 50%;
+    top: 20px;
+    transform: translateX(-50%) !important;
+    width: 380px !important;
+    border: 1px dashed #666 !important;
+    box-shadow: none !important;
+    color: #000 !important;
+    background: #fff !important;
+    page-break-inside: avoid;
+  }
+}
+
+/* Lights Off / Dark Mode Theme Overrides */
+html.dark-mode {
+  color-scheme: dark;
+  background-color: #08150D !important;
+  color: #F3EFE6 !important;
+}
+
+html.dark-mode body {
+  background-color: #08150D !important;
+  color: #F3EFE6 !important;
+}
+
+html.dark-mode .bg-white {
+  background-color: #0E1F15 !important;
+}
+
+html.dark-mode .bg-\[\#FCFBF7\],
+html.dark-mode .bg-\[\#FAF9F5\],
+html.dark-mode .bg-stone-50 {
+  background-color: #0A1910 !important;
+}
+
+html.dark-mode .text-\[\#16241B\]:not(.anim-button-cycle):not(.anim-sheen-btn),
+html.dark-mode .text-stone-900:not(.anim-button-cycle):not(.anim-sheen-btn),
+html.dark-mode .text-stone-800:not(.anim-button-cycle):not(.anim-sheen-btn) {
+  color: #F5EFE3 !important;
+}
+
+html.dark-mode .text-stone-700:not(.anim-button-cycle):not(.anim-sheen-btn),
+html.dark-mode .text-stone-600:not(.anim-button-cycle):not(.anim-sheen-btn) {
+  color: #C7D5CB !important;
+}
+
+html.dark-mode .border-stone-200,
+html.dark-mode .border-stone-100 {
+  border-color: rgba(229, 193, 67, 0.16) !important;
+}
+
+html.dark-mode .bg-stone-100 {
+  background-color: #14281C !important;
+}
+
+html.dark-mode .bg-\[\#FAF8F2\],
+html.dark-mode .bg-\[\#FAF4DF\] {
+  background-color: #122519 !important;
+}
+
+@keyframes spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-spin-slow {
+  animation: spin-slow 18s linear infinite;
+}
+
+.anim-button-cycle,
+.anim-sheen-btn {
+  background-color: #054626 !important;
+  color: #FFFFFF !important;
+  border-color: rgba(229, 193, 67, 0.72) !important;
+  animation: none !important;
+}
+
+.anim-button-cycle:hover,
+.anim-sheen-btn:hover {
+  background-color: #075E34 !important;
+  color: #FFFFFF !important;
+  filter: brightness(1.06);
+}
+
+.anim-button-cycle svg,
+.anim-sheen-btn svg,
+.anim-button-cycle span,
+.anim-sheen-btn span {
+  color: currentColor;
+}
+
+.cosmic-dark-input:-webkit-autofill,
+.cosmic-dark-input:-webkit-autofill:hover,
+.cosmic-dark-input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #171c26 inset !important;
+  -webkit-text-fill-color: #ffffff !important;
+  caret-color: #ffffff;
+  transition: background-color 9999s ease-in-out 0s;
+}
