@@ -446,6 +446,7 @@ export function ParticleLoginModal({
   });
   const animStartRef = useRef<number>(0);
   const phaseRef = useRef<SequencePhase>('form');
+  const hasSpokenGuideRef = useRef(false);
 
   useEffect(() => {
     phaseRef.current = phase;
@@ -473,12 +474,16 @@ export function ParticleLoginModal({
       glowCanvasRef.current = null;
       setPhase('form');
       setSignedInDisplayName('');
+      hasSpokenGuideRef.current = false;
       return;
     }
 
     setPhase('form');
     setSignedInDisplayName('');
-    speakSignInGuide();
+    if (!hasSpokenGuideRef.current) {
+      hasSpokenGuideRef.current = true;
+      speakSignInGuide();
+    }
     const focusTimer = window.setTimeout(() => {
       nameInputRef.current?.focus();
     }, 180);

@@ -17,7 +17,7 @@ import {
   ScrollProgressHairline,
   SPRING_BOUNCY,
 } from './MotionPrimitives';
-import { speakPhrase, speakSignInGuide, stopSpeaking } from '../lib/speech';
+import { speakPhrase, stopSpeaking } from '../lib/speech';
 
 interface HeaderProps {
   searchQuery: string;
@@ -598,8 +598,6 @@ export function Header({
                       type="button"
                       role="menuitem"
                       disabled={signingIn}
-                      onMouseEnter={() => speakSignInGuide()}
-                      onFocus={() => speakSignInGuide()}
                       onClick={() => {
                         setAccountMenuOpen(false);
                         onSignIn();
@@ -617,8 +615,6 @@ export function Header({
             <motion.button
               type="button"
               disabled={signingIn}
-              onMouseEnter={() => speakSignInGuide()}
-              onFocus={() => speakSignInGuide()}
               onClick={onSignIn}
               whileHover={{ y: -1 }}
               whileTap={{ scale: 0.97 }}
